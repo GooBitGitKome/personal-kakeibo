@@ -15,7 +15,15 @@ final class AccessibilityAuditUITests: XCTestCase {
         let button = app.tabBars.buttons[tab]
         XCTAssertTrue(button.waitForExistence(timeout: 10), tab)
         button.tap()
-        try app.performAccessibilityAudit { issue in self.isKnown(issue) }
+        try app.performAccessibilityAudit { issue in
+            let known = self.isKnown(issue)
+            if !known {
+                // The log is the only place the details show up in CI; keep it for every failing issue.
+                print("AUDIT[\(tab)] type=\(issue.auditType.rawValue) \(issue.compactDescription) | "
+                      + "\(issue.detailedDescription) | element=\(issue.element?.debugDescription ?? "nil")")
+            }
+            return known
+        }
         app.terminate()
     }
 
