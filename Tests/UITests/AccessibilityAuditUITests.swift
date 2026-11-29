@@ -10,7 +10,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     // Keep going after the first issue: the log line below must list every issue on the screen.
     override func setUpWithError() throws { continueAfterFailure = true }
 
-    private enum Kind: String {
+    private enum Kind: String, CaseIterable {
         case contrastFailed = "Contrast failed"
         case contrastNearlyPassed = "Contrast nearly passed"
         case dynamicType = "Dynamic Type font sizes are partially unsupported"
@@ -58,13 +58,36 @@ final class AccessibilityAuditUITests: XCTestCase {
         Known(tab: "設定", kind: .dynamicType, label: "使用率 0.0%", reason: dynamicTypeUnknown)
     ]
 
-    private func isKnown(_ issue: XCUIAccessibilityAuditIssue, tab: String) -> Bool {
-        let label = issue.element?.label ?? ""
-        return Self.knownIssues.contains { known in
-            guard known.tab == tab, issue.compactDescription.hasPrefix(known.kind.rawValue) else { return false }
+    /// CI showed that some findings arrive without an element (`issue.element == nil`) even though the
+    /// same finding had one in an earlier run. Those cannot be matched by label, so each one uses up one
+    /// baseline entry of the same tab and kind that no labelled finding has named: an extra finding fails.
+    private final class Baseline {
+        var unclaimed: [Int]
+        init(tab: String) {
+            unclaimed = AccessibilityAuditUITests.knownIssues.indices
+                .filter { AccessibilityAuditUITests.knownIssues[$0].tab == tab }
+        }
+    }
+
+    private func isKnown(_ issue: XCUIAccessibilityAuditIssue, tab: String, baseline: Baseline) -> Bool {
+        guard let kind = Kind.allCases.first(where: { issue.compactDescription.hasPrefix($0.rawValue) }) else {
+            return false
+        }
+        guard let element = issue.element else {
+            guard let position = baseline.unclaimed.firstIndex(where: { Self.knownIssues[$0].kind == kind }) else {
+                return false
+            }
+            baseline.unclaimed.remove(at: position)
+            return true
+        }
+        let label = element.label
+        guard let index = Self.knownIssues.firstIndex(where: { known in
+            guard known.tab == tab, known.kind == kind else { return false }
             return known.isPattern ? label.range(of: known.label, options: .regularExpression) != nil
                                    : label == known.label
-        }
+        }) else { return false }
+        baseline.unclaimed.removeAll { $0 == index }
+        return true
     }
 
     @MainActor private func audit(tab: String) throws {
@@ -74,8 +97,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         let button = app.tabBars.buttons[tab]
         XCTAssertTrue(button.waitForExistence(timeout: 10), tab)
         button.tap()
+        let baseline = Baseline(tab: tab)
         try app.performAccessibilityAudit { issue in
-            let known = self.isKnown(issue, tab: tab)
+            let known = self.isKnown(issue, tab: tab, baseline: baseline)
             if !known {
                 // The log is the only place the details show up in CI; keep it for every new issue.
                 print("AUDIT[\(tab)] type=\(issue.auditType.rawValue) \(issue.compactDescription) | "
