@@ -110,12 +110,12 @@ final class RegistrationEntryUITests: XCTestCase {
         let filter = app.segmentedControls.firstMatch
         XCTAssertTrue(filter.waitForExistence(timeout: 5))
 
-        // The installment row's first line says how many payments are left and what is due next.
-        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "残り12回・次回"))
-        XCTAssertTrue(summary.firstMatch.waitForExistence(timeout: 5))
-
         filter.buttons["分割・借入"].tap()
         XCTAssertTrue(app.staticTexts["シナリオ分割払い"].waitForExistence(timeout: 5))
+        // The installment row's first line says how many payments are left and what is due next.
+        // (Looked up after filtering: the unfiltered list is lazy and this row is below the fold.)
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "残り12回・次回"))
+        XCTAssertTrue(summary.firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["シナリオ配信サービス"].exists)
         XCTAssertEqual(total.label, totalBefore)
 
