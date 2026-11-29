@@ -17,7 +17,7 @@ final class PersistentLaunchUITests: XCTestCase {
     @MainActor private func openContracts(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.buttons["管理"].waitForExistence(timeout: 10))
         app.tabBars.buttons["管理"].tap()
-        let contracts = app.buttons["契約・サブスクリプション・保険"]
+        let contracts = app.buttons["サブスク・分割払い・保険"]
         XCTAssertTrue(contracts.waitForExistence(timeout: 5))
         contracts.tap()
     }
@@ -54,7 +54,7 @@ final class PersistentLaunchUITests: XCTestCase {
         app.buttons["所有物・修理費"].tap()
         XCTAssertTrue(app.staticTexts[asset].waitForExistence(timeout: 5))
         app.navigationBars.buttons["管理"].tap()
-        app.buttons["契約・サブスクリプション・保険"].tap()
+        app.buttons["サブスク・分割払い・保険"].tap()
         XCTAssertTrue(app.staticTexts[contract].waitForExistence(timeout: 5))
         app.terminate()
     }

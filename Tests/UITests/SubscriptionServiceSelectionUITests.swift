@@ -33,7 +33,7 @@ final class SubscriptionServiceSelectionUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(textValue(app.textFields["contract.name"]), "")
         app.navigationBars.buttons["キャンセル"].tap()
-        XCTAssertTrue(app.tabBars.buttons["管理"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["入力"].isSelected)
 
         openNewContract(app)
         app.textFields["contract.name"].tap()
@@ -204,8 +204,8 @@ final class SubscriptionServiceSelectionUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.buttons["管理"].waitForExistence(timeout: 10))
             app.tabBars.buttons["管理"].tap()
         }
-        reveal(app.buttons["契約・サブスクリプション・保険"], in: app)
-        app.buttons["契約・サブスクリプション・保険"].tap()
+        reveal(app.buttons["サブスク・分割払い・保険"], in: app)
+        app.buttons["サブスク・分割払い・保険"].tap()
         reveal(app.buttons["契約を追加"], in: app)
         app.buttons["契約を追加"].tap()
         XCTAssertTrue(app.navigationBars["契約を追加"].waitForExistence(timeout: 5))

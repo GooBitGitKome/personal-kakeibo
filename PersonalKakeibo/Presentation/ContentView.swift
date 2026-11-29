@@ -6,7 +6,6 @@ import PersonalKakeiboDomain
 struct ContentView: View {
     @Bindable var model: KakeiboViewModel
     @Environment(\.scenePhase) private var scenePhase
-    @State private var welcomeDestination: WelcomeDestination?
     var body: some View {
         Group {
             if model.shouldShowWelcome {
@@ -15,12 +14,13 @@ struct ContentView: View {
                     model.selectedTab = 0
                 } addContract: {
                     model.completeWelcome()
-                    model.selectedTab = 3
-                    welcomeDestination = .contract
+                    model.registration = .subscription
+                } addInstallment: {
+                    model.completeWelcome()
+                    model.registration = .installment
                 } addAsset: {
                     model.completeWelcome()
-                    model.selectedTab = 3
-                    welcomeDestination = .asset
+                    model.registration = .asset
                 } skip: {
                     model.completeWelcome()
                 }
@@ -30,7 +30,7 @@ struct ContentView: View {
                     NavigationStack { HistoryView(model: model) }.tag(1).tabItem { Label("履歴", systemImage: "list.bullet") }
                     NavigationStack { AnalyticsView(model: model) }.tag(2).tabItem { Label("ホーム", systemImage: "chart.pie") }
                     NavigationStack(path: $model.managementPath) {
-                        MenuView()
+                        MenuView(model: model)
                             .navigationDestination(for: ManagementDestination.self) { destination in
                                 switch destination {
                                 case .accounts: FinanceAccountsView(model: model)
@@ -45,9 +45,10 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(item: $welcomeDestination) { destination in
-            switch destination {
-            case .contract: ContractEditorView(model: model, existing: nil)
+        .sheet(item: $model.registration) { route in
+            switch route {
+            case .subscription: ContractEditorView(model: model, existing: nil)
+            case .installment: InstallmentRegisterView(model: model)
             case .asset: AssetEditorView(model: model, existing: nil)
             }
         }
@@ -58,14 +59,10 @@ struct ContentView: View {
     }
 }
 
-private enum WelcomeDestination: String, Identifiable {
-    case contract, asset
-    var id: String { rawValue }
-}
-
 private struct FreshStartView: View {
     let record: () -> Void
     let addContract: () -> Void
+    let addInstallment: () -> Void
     let addAsset: () -> Void
     let skip: () -> Void
 
@@ -81,6 +78,8 @@ private struct FreshStartView: View {
                     Button("収支を記録する", action: record)
                         .buttonStyle(.borderedProminent)
                     Button("サブスクリプションを追加", action: addContract)
+                        .buttonStyle(.bordered)
+                    Button("分割払いを登録", action: addInstallment)
                         .buttonStyle(.bordered)
                     Button("所有物を追加", action: addAsset)
                         .buttonStyle(.bordered)
@@ -411,6 +410,7 @@ struct AnalyticsView: View {
             deadlineContent
         }
         .navigationTitle("ホーム")
+        .toolbar { ToolbarItem(placement: .primaryAction) { RegistrationMenu(model: model) } }
         .task(id: model.month.key + String(model.transactions.count)
               + String(model.finance.payments.count) + String(model.finance.assets.count)) {
             loadTrend()

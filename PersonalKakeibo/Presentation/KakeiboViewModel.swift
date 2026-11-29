@@ -10,6 +10,13 @@ enum ManagementDestination: Hashable {
     case accounts, payments, contracts, assets, reminders
 }
 
+/// What the root sheet registers. Every entry point (quick-register rows, the plus menu, the welcome
+/// screen) only sets `KakeiboViewModel.registration`, so the current tab and screen stay where they are.
+enum RegistrationRoute: String, Identifiable {
+    case subscription, installment, asset
+    var id: String { rawValue }
+}
+
 @MainActor @Observable final class KakeiboViewModel {
     private let logger = Logger(subsystem: "PersonalKakeibo", category: "Entry")
     let store: Store
@@ -28,6 +35,8 @@ enum ManagementDestination: Hashable {
     let reminderService: any ReminderScheduling
     var selectedTab = 0
     var managementPath: [ManagementDestination] = []
+    var registration: RegistrationRoute?
+    var contractFilter: ContractFilter = .all
     var hasLoadedSnapshot = false
     var error: String?
     var message: String?
