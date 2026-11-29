@@ -3,7 +3,8 @@ import XCTest
 /// Runs Apple's accessibility audit on every tab, using the `withContracts` scenario so that each
 /// screen has real content. An issue fails the test unless it is listed in `knownIssues` with a reason.
 final class AccessibilityAuditUITests: XCTestCase {
-    override func setUpWithError() throws { continueAfterFailure = false }
+    // Keep going after the first issue: the log line below must list every issue on the screen.
+    override func setUpWithError() throws { continueAfterFailure = true }
 
     /// Issues accepted on purpose. Add an entry only with the reason; never ignore an issue silently.
     private func isKnown(_ issue: XCUIAccessibilityAuditIssue) -> Bool { false }

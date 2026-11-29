@@ -24,15 +24,16 @@ final class InstallmentRegistrationUITests: XCTestCase {
         let save = app.navigationBars.buttons["installment.save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertFalse(save.isEnabled)
-        // The form is lazy: the explanation sits below the fold and exists only once scrolled into view.
-        let problem = app.staticTexts["installment.problem"]
-        for _ in 0..<5 where !problem.exists { app.swipeUp() }
-        XCTAssertTrue(problem.exists)
 
         let name = app.textFields["installment.name"]
         name.tap()
         name.typeText("パソコン")
         XCTAssertFalse(save.isEnabled)
+
+        // The form is lazy: the explanation sits below the fold and exists only once scrolled into view.
+        let problem = app.staticTexts["installment.problem"]
+        for _ in 0..<5 where !problem.exists { app.swipeUp() }
+        XCTAssertTrue(problem.exists)
         app.navigationBars.buttons["キャンセル"].tap()
         XCTAssertTrue(app.buttons["contracts.addInstallment"].waitForExistence(timeout: 5))
         app.terminate()
