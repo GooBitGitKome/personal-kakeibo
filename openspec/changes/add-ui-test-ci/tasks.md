@@ -2,18 +2,18 @@
 
 ## 1. テスト専用の起動シナリオ
 
-- [ ] 1.1 `Infrastructure/` にシナリオ（`empty`、`accountsOnly`、`withContracts`）の初期データ作成を追加する。日付は実行日からの相対値とする。`Tests/PersistenceTests/` に、各シナリオの件数と、月末・月初の日付での結果を確認するテストを追加し、`swift test --filter PersistenceTests` が成功する
-- [ ] 1.2 `PersonalKakeiboApp.start()` で `-uiTestScenario` を読み、メモリ上のストアと専用の `UserDefaults` で起動する。未知の名前では起動失敗を表示する。引数なしの起動が変わらないことを、既存の `swift test` の成功と、Simulator ビルドの成功で確認する
+- [x] 1.1 `Infrastructure/` にシナリオ（`empty`、`accountsOnly`、`withContracts`）の初期データ作成を追加する。日付は実行日からの相対値とする。`Tests/PersistenceTests/` に、各シナリオの件数と、月末・月初の日付での結果を確認するテストを追加し、`swift test --filter PersistenceTests` が成功する
+- [x] 1.2 `PersonalKakeiboApp.start()` で `-uiTestScenario` を読み、メモリ上のストアと専用の `UserDefaults` で起動する。未知の名前では起動失敗を表示する。引数なしの起動が変わらないことを、既存の `swift test` の成功と、Simulator ビルドの成功で確認する
 
 ## 2. 既存の UI テストの移行とスキーム
 
-- [ ] 2.1 `project.yml` のスキームに `PersonalKakeiboUITests` を含め、`xcodegen generate` の後に `xcodebuild test -scheme PersonalKakeibo -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` でテストが実行されることを確認する
+- [x] 2.1 `project.yml` のスキームに `PersonalKakeiboUITests` を含め、`xcodegen generate` の後に `xcodebuild test -scheme PersonalKakeibo -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` でテストが実行されることを確認する
 - [ ] 2.2 `FreshStartNavigationUITests`、`InstallmentRegistrationUITests`、`SubscriptionServiceSelectionUITests` を、シナリオ起動へ移行する。再起動後の保持の確認は、シナリオなしで起動する `PersistentLaunchUITests` へ切り出す。`swipeUp` の繰り返しを、シナリオに合わせた直接の操作へ置き換える。移行した3クラスが、`ui-tests` と同じ `-skip-testing` 付きのコマンドで、2回続けて成功する
-- [ ] 2.3 ウィジェットの3クラス（`QuickExpenseUITests`、`WidgetRegistrationUITests`、`InlineWidgetDisabledButtonsUITests`）と `PersistentLaunchUITests` は、実際の共有ストアとホーム画面を使うため、起動方法を変えず、CI から除外する。除外の一覧を `Tests/UITests/README.md` に書き、`xcodebuild test -list-tests` ではなく `-skip-testing` の指定と一致していることを確認する
+- [x] 2.3 ウィジェットの3クラス（`QuickExpenseUITests`、`WidgetRegistrationUITests`、`InlineWidgetDisabledButtonsUITests`）と `PersistentLaunchUITests` は、実際の共有ストアとホーム画面を使うため、起動方法を変えず、CI から除外する。除外の一覧を `Tests/UITests/README.md` に書き、`xcodebuild test -list-tests` ではなく `-skip-testing` の指定と一致していることを確認する
 
 ## 3. CI
 
-- [ ] 3.1 `ci.yml` に、別ジョブ `ui-tests` を追加する（`xcodebuild test`、`-skip-testing` で2.3の4クラスを除外、`-resultBundlePath`、`-retry-tests-on-failure`、`-test-iterations 2`、結果バンドルの `upload-artifact`）。PR で `verify` と `ui-tests` の両方が実行され、成果物がダウンロードできることを、実際の PR の実行結果で確認する
+- [x] 3.1 `ci.yml` に、別ジョブ `ui-tests` を追加する（`xcodebuild test`、`-skip-testing` で2.3の4クラスを除外、`-resultBundlePath`、`-retry-tests-on-failure`、`-test-iterations 2`、結果バンドルの `upload-artifact`）。PR で `verify` と `ui-tests` の両方が実行され、成果物がダウンロードできることを、実際の PR の実行結果で確認する
 - [ ] 3.2 署名なしで UI テストが動かない場合の対処を行い、`main` への push でも `ui-tests` が成功することを確認する
 
 ## 4. アクセシビリティ監査

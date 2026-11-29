@@ -6,7 +6,13 @@
 
 - 再起動後の保持の確認は、`FreshStart` の `testZSavedEditorsHomeAndRestart` と `SubscriptionServiceSelection` の B・C にあった。シナリオ（メモリ上のストア）は再起動で初期状態に戻るため、`PersistentLaunchUITests` の2テストへ移した。B・C の再起動の確認（Netflix、Spotify 家族用の保持）は、「カタログから選んだ契約が再起動後に残る」確認の1テストにまとめた。
 - CI から除外する4クラスは [Tests/UITests/README.md](../Tests/UITests/README.md) に一覧がある。除外したクラスの合格は、CI では確認していない。
-- **未実施**: 実装した時点では、`swift test`、`xcodegen generate`、`xcodebuild test`、CI の実行のいずれも行っていない（実装環境が Linux で、Xcode がない）。署名なし（`CODE_SIGNING_ALLOWED=NO`）の UI テストが動くか、アクセシビリティ監査の指摘の有無、シナリオの画面での表示は未確認。実行したら、結果をこの節に追記する。
+- **CI の初回実行（PR #24、実行 46267382408、コミット 23adf6b）**:
+  - `verify`: 成功。`swift test` は **131 件成功、失敗 0**（`UITestScenarioTests` の6件を含む）。署名なしの Simulator ビルドも成功。
+  - `ui-tests`: **失敗**（約19分）。**署名なし（`CODE_SIGNING_ALLOWED=NO`）でも、UI テストは Simulator で起動して実行できた**。除外した4クラスは実行されなかった。
+    - 成功: `FreshStartNavigationUITests` 2件、`SubscriptionServiceSelectionUITests` 5件（再試行なし）、`AccessibilityAuditUITests.testHistoryTab`。
+    - 失敗: `InstallmentRegistrationUITests`（`installment.problem` の存在確認が失敗した。フォームの下部にあり、画面外のため生成されていないと推定し、スクロールで表示してから確認するよう変更した。原因は未確認で、次の CI で確かめる）。
+    - 失敗: アクセシビリティ監査の4タブ（入力は「Contrast failed」、ホーム・管理・設定は「Contrast nearly passed」）。アプリのコントラストに関する指摘で、該当の要素はログに出ていなかったため、要素の詳細をログに出すよう、テストを変更した。修正するか、理由つきの例外にするかは、詳細を確認してから決める。
+  - シナリオの画面での表示（目視）、実機での確認は未実施。
 
 ## リリース v0.2.0・v0.3.0 のタグ（2026-11-28）
 
