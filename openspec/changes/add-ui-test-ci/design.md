@@ -22,6 +22,7 @@
 - マージキュー。1人開発で、PR は順に1本ずつマージする。
 - 画像比較によるスナップショットテスト、操作数の予算。
 - 実機の自動化。`device-verified` は人が付ける。
+- 共有ストア（App Group）とホーム画面を使うテストのシナリオ化。ウィジェットの3クラスと、再起動後の保持を確認する `PersistentLaunchUITests` は、起動方法を変えず、CI から除外して実機で実行する。
 
 ## Decisions
 
@@ -37,6 +38,7 @@
 ### D3. スキームを明示し、CI で `xcodebuild test` を実行する
 `project.yml` に、`PersonalKakeibo` スキームのテスト対象に `PersonalKakeiboUITests` を含める設定を追加する。CI は、既存のジョブとは別のジョブ `ui-tests` として、`xcodebuild test`（`-destination` は iOS Simulator）、`-resultBundlePath`、`-retry-tests-on-failure`、`-test-iterations 2` を指定する。`actions/upload-artifact` で結果バンドルを `if: always()` で保存する。ジョブ名は、既存の `verify` と重複しない一意の名前にする。
 - 理由: 必須チェックの名前は、ワークフロー全体で一意でなければならない（GitHub の注意）。UI テストは時間がかかるため、既存のジョブと分け、失敗の切り分けを容易にする。
+- 除外するテスト: ウィジェットの3クラスは、ホーム画面を操作し、ウィジェットが共有ストアへ書いた内容をアプリで確認する。再起動後の保持の確認は、メモリ上のストアでは成立しない。これらは `-skip-testing:PersonalKakeiboUITests/<クラス名>` で除外し、実機で実行する。
 - 未確認: 署名なし（`CODE_SIGNING_ALLOWED=NO`）で、UI テストのランナーが Simulator で動くか。動かない場合は、署名なしの代わりに ad-hoc 署名を試す。CI の初回実行で確認する。
 
 ### D4. アクセシビリティ監査は、タブごとに1テスト
