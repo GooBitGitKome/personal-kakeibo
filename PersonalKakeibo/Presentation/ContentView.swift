@@ -395,12 +395,23 @@ struct AnalyticsView: View {
         let end = model.month.shifted(12).start
         return model.pendingPayments.filter { $0.dueDate >= model.month.start && $0.dueDate < end }
     }
+    private var modePicker: some View {
+        Picker("表示", selection: $mode) {
+            ForEach(HomeMode.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
+        }.pickerStyle(.segmented)
+    }
+    /// Changes whenever the data behind the trend charts changes. Kept out of `body` so the
+    /// type checker does not have to solve the concatenation together with the whole list.
+    private var trendTaskID: String {
+        let transactions = String(model.transactions.count)
+        let payments = String(model.finance.payments.count)
+        let assets = String(model.finance.assets.count)
+        return model.month.key + transactions + payments + assets
+    }
     var body: some View {
         List {
             MonthControl(model: model)
-            Picker("表示", selection: $mode) {
-                ForEach(HomeMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented)
+            modePicker
             if mode == .real {
                 realContent
             } else {
@@ -411,8 +422,7 @@ struct AnalyticsView: View {
         }
         .navigationTitle("ホーム")
         .toolbar { ToolbarItem(placement: .primaryAction) { RegistrationMenu(model: model) } }
-        .task(id: model.month.key + String(model.transactions.count)
-              + String(model.finance.payments.count) + String(model.finance.assets.count)) {
+        .task(id: trendTaskID) {
             loadTrend()
         }
     }
