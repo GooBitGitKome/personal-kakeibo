@@ -39,7 +39,7 @@
 `project.yml` に、`PersonalKakeibo` スキームのテスト対象に `PersonalKakeiboUITests` を含める設定を追加する。CI は、既存のジョブとは別のジョブ `ui-tests` として、`xcodebuild test`（`-destination` は iOS Simulator）、`-resultBundlePath`、`-retry-tests-on-failure`、`-test-iterations 2` を指定する。`actions/upload-artifact` で結果バンドルを `if: always()` で保存する。ジョブ名は、既存の `verify` と重複しない一意の名前にする。
 - 理由: 必須チェックの名前は、ワークフロー全体で一意でなければならない（GitHub の注意）。UI テストは時間がかかるため、既存のジョブと分け、失敗の切り分けを容易にする。
 - 除外するテスト: ウィジェットの3クラスは、ホーム画面を操作し、ウィジェットが共有ストアへ書いた内容をアプリで確認する。再起動後の保持の確認は、メモリ上のストアでは成立しない。これらは `-skip-testing:PersonalKakeiboUITests/<クラス名>` で除外し、実機で実行する。
-- 未確認: 署名なし（`CODE_SIGNING_ALLOWED=NO`）で、UI テストのランナーが Simulator で動くか。動かない場合は、署名なしの代わりに ad-hoc 署名を試す。CI の初回実行で確認する。
+- 確認済み（PR #24 の CI）: 署名なし（`CODE_SIGNING_ALLOWED=NO`）でも、UI テストのランナーは Simulator で起動して実行できた。ad-hoc 署名は不要だった。
 
 ### D4. アクセシビリティ監査は、タブごとに1テスト
 `XCUIApplication.performAccessibilityAudit(for:_:)` を、各タブを開いた直後に実行する。既知の問題は、例外としてテストコードに理由つきで書く（黙って許容しない）。
@@ -59,7 +59,7 @@
 ## Risks / Trade-offs
 
 - [Simulator の UI テストの不安定さ] → 再試行は最大2回に制限する。再試行が頻発するテストは、待機条件を直す。再試行は失敗の隠蔽に使わない。
-- [署名なしで UI テストが動かない] → D3 の未確認事項。CI の初回実行で確認し、動かなければ設定を調整する。それまで、`ui-tests` は必須チェックにしない。
+- [署名なしで UI テストが動かない] → PR #24 の CI で、動くことを確認した。残る課題は、アクセシビリティ監査の指摘（#25 の台帳）と、`Audit failed to complete in time` のような一時的な失敗で、再試行で吸収している。
 - [実機確認のたびに、最新化と再確認が必要] → PR は1本ずつ順にマージする。確認済みの PR のあとに他の PR を先にマージしない。
 - [`device-verified` を自分で付けられるので、強制は自己規律に依存する] → 管理者にも適用する設定にし、付ける前に PR の確認欄を埋める。1人開発では、これ以上の強制はできない。
 - [必須チェックの設定時期] → この変更の PR 自身は、`device-verified` なしでマージする。マージ後に、管理者が設定を有効にする。

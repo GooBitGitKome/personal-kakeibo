@@ -8,7 +8,7 @@
 ## 2. 既存の UI テストの移行とスキーム
 
 - [x] 2.1 `project.yml` のスキームに `PersonalKakeiboUITests` を含め、`xcodegen generate` の後に `xcodebuild test -scheme PersonalKakeibo -destination 'platform=iOS Simulator,name=iPhone 17 Pro'` でテストが実行されることを確認する
-- [ ] 2.2 `FreshStartNavigationUITests`、`InstallmentRegistrationUITests`、`SubscriptionServiceSelectionUITests` を、シナリオ起動へ移行する。再起動後の保持の確認は、シナリオなしで起動する `PersistentLaunchUITests` へ切り出す。`swipeUp` の繰り返しを、シナリオに合わせた直接の操作へ置き換える。移行した3クラスが、`ui-tests` と同じ `-skip-testing` 付きのコマンドで、2回続けて成功する
+- [x] 2.2 `FreshStartNavigationUITests`、`InstallmentRegistrationUITests`、`SubscriptionServiceSelectionUITests` を、シナリオ起動へ移行する。再起動後の保持の確認は、シナリオなしで起動する `PersistentLaunchUITests` へ切り出す。`swipeUp` の繰り返しを、シナリオに合わせた直接の操作へ置き換える。移行した3クラスが、`ui-tests` と同じ `-skip-testing` 付きのコマンドで、2回続けて成功する
 - [x] 2.3 ウィジェットの3クラス（`QuickExpenseUITests`、`WidgetRegistrationUITests`、`InlineWidgetDisabledButtonsUITests`）と `PersistentLaunchUITests` は、実際の共有ストアとホーム画面を使うため、起動方法を変えず、CI から除外する。除外の一覧を `Tests/UITests/README.md` に書き、`xcodebuild test -list-tests` ではなく `-skip-testing` の指定と一致していることを確認する
 
 ## 3. CI
@@ -18,12 +18,12 @@
 
 ## 4. アクセシビリティ監査
 
-- [ ] 4.1 `Tests/UITests/` に、5つのタブそれぞれで `performAccessibilityAudit` を実行するテストを追加する。見つかった問題は、修正するか、理由つきの例外として明示し、`ui-tests` が成功する
+- [x] 4.1 `Tests/UITests/` に、5つのタブそれぞれで `performAccessibilityAudit` を実行するテストを追加する。見つかった問題は、修正するか、理由つきの例外として明示し、`ui-tests` が成功する
 
 ## 5. ドキュメントと設定の手順
 
 - [ ] 5.1 `CONTRIBUTING.md` に、マージ前の実機確認の節を追加する（実機確認の範囲、`device-verified` を付けるコマンド、最新化後の再確認）。「CI の成功は UI テストの合格を意味しない」の記述を、現状に合わせて更新する。記載のコマンドが、テスト用の PR で実行できることを確認する
-- [ ] 5.2 `docs/validation.md` に、UI テストの実行方法と、CI で確認した範囲・未確認の範囲を記録する。`docs/device-validation.md` に、CI が除外した4クラスを実機で実行する手順を追記する。記載のコマンドが実装と一致することを確認する
+- [x] 5.2 `docs/validation.md` に、UI テストの実行方法と、CI で確認した範囲・未確認の範囲を記録する。`docs/device-validation.md` に、CI が除外した4クラスを実機で実行する手順を追記する。記載のコマンドが実装と一致することを確認する
 
 ## 6. 実機確認と記録
 
