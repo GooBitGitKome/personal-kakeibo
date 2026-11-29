@@ -112,14 +112,9 @@ final class SubscriptionServiceSelectionUITests: XCTestCase {
         XCTAssertEqual(textValue(app.textFields["contract.name"]), "Netflix")
         app.navigationBars.buttons["キャンセル"].tap()
         app.terminate()
-        app.launch()
-        app.tabBars.buttons["管理"].tap()
-        app.buttons["契約・サブスクリプション・保険"].tap()
-        XCTAssertTrue(app.staticTexts["Netflix"].waitForExistence(timeout: 5))
-        app.terminate()
     }
 
-    @MainActor func testCManualNameSameSelectionKindChangesAndRestart() {
+    @MainActor func testCManualNameSameSelectionAndKindChanges() {
         let app = launch()
         openNewContract(app)
         openPicker(app)
@@ -149,12 +144,6 @@ final class SubscriptionServiceSelectionUITests: XCTestCase {
         app.textFields["contract.amount"].tap()
         app.textFields["contract.amount"].typeText("500")
         app.navigationBars.buttons["保存"].tap()
-        XCTAssertTrue(app.staticTexts["Spotify 家族用"].waitForExistence(timeout: 5))
-        app.terminate()
-
-        app.launch()
-        app.tabBars.buttons["管理"].tap()
-        app.buttons["契約・サブスクリプション・保険"].tap()
         XCTAssertTrue(app.staticTexts["Spotify 家族用"].waitForExistence(timeout: 5))
         app.terminate()
     }
@@ -205,7 +194,7 @@ final class SubscriptionServiceSelectionUITests: XCTestCase {
 
     @MainActor private func launch(welcome: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-hasCompletedWelcome", welcome ? "NO" : "YES"]
+        app.launchArguments = ["-hasCompletedWelcome", welcome ? "NO" : "YES", "-uiTestScenario", "empty"]
         app.launch()
         return app
     }

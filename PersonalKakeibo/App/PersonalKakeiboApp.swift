@@ -47,9 +47,17 @@ import PersonalKakeiboDomain
     }
     @MainActor private func start() {
         do {
-            let (store, _) = try SharedStore.open(isWidget: false)
-            try store.seed()
-            model = KakeiboViewModel(store: store, reminderService: delegate.reminders); startupError = nil
+            if let scenario = UITestScenario.requestedName() {
+                let store = try UITestScenario.makeStore(named: scenario)
+                let preferences = DevicePreferences(defaults: try UITestScenario.isolatedDefaults())
+                model = KakeiboViewModel(store: store, preferences: preferences,
+                                         reminderService: delegate.reminders)
+            } else {
+                let (store, _) = try SharedStore.open(isWidget: false)
+                try store.seed()
+                model = KakeiboViewModel(store: store, reminderService: delegate.reminders)
+            }
+            startupError = nil
         } catch { startupError = error.localizedDescription }
     }
 }

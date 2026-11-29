@@ -101,3 +101,20 @@ JSONバックアップ形式はv4のまま。DB v5のWidget操作状態は家計
 - 食費の月額31,000円と別項目の日額500円を通知対象にし、各時刻に項目別の通知が届くことを確認する。10月は食費が約1,000円、日額設定の項目は500円となる。
 - 予算変更・解除、通知オフ、アーカイブ、時刻変更後に古い予約が残らないことを確認する。既存のまとめ通知からの更新時に通知が二重にならないことも確認する。
 - 前景・背景・終了状態から通知を開き、リマインダー画面に移動することを確認する。月をまたいだ復帰で概算が更新されることを確認する。
+
+## CI が除外した UI テストの実行
+
+`ci.yml` の `ui-tests` は、共有ストア（App Group）とホーム画面を使う4クラスを除外している（一覧は [Tests/UITests/README.md](../Tests/UITests/README.md)）。PR のマージ前に、関係するものを実機または署名した Simulator で実行する。署名の Team ID は `Config/Signing.local.xcconfig` に書く。
+
+```sh
+xcodegen generate
+xcodebuild test -project PersonalKakeibo.xcodeproj -scheme PersonalKakeibo -destination 'platform=iOS,name=<端末名>' \
+  -only-testing:PersonalKakeiboUITests/PersistentLaunchUITests \
+  -only-testing:PersonalKakeiboUITests/QuickExpenseUITests \
+  -only-testing:PersonalKakeiboUITests/WidgetRegistrationUITests \
+  -only-testing:PersonalKakeiboUITests/InlineWidgetDisabledButtonsUITests
+```
+
+- ウィジェットの3クラスは、ホーム画面の操作が必要で、言語・ウィジェットの配置の状態に依存する。実行前に [Widget の確認手順](#支出登録widget) の準備を済ませる。
+- `PersistentLaunchUITests` は、永続ストアに名前つきのデータ（再起動契約・再起動所有物・Spotify 再起動）を追加する。実データの端末では実行せず、テスト用の端末か、アプリを入れ直した Simulator で実行する。
+- 実行した端末と OS、各クラスの結果を、PR の「受け入れ条件と検証結果」に書く。実行しなかったクラスは「未検証の項目」に書く。

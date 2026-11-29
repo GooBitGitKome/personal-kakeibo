@@ -1,5 +1,22 @@
 # 検証記録
 
+## UI テストの CI 実行（add-ui-test-ci、PR #24）
+
+実装した内容: 起動引数 `-uiTestScenario`（`empty`、`accountsOnly`、`withContracts`）、`FreshStart`・`InstallmentRegistration`・`SubscriptionServiceSelection` のシナリオ起動への移行、`PersistentLaunchUITests`（再起動後の保持、シナリオなし）、5タブのアクセシビリティ監査、`PersonalKakeibo` スキームへの UI テストの追加、`ci.yml` の `ui-tests` ジョブ。
+
+- 再起動後の保持の確認は、`FreshStart` の `testZSavedEditorsHomeAndRestart` と `SubscriptionServiceSelection` の B・C にあった。シナリオ（メモリ上のストア）は再起動で初期状態に戻るため、`PersistentLaunchUITests` の2テストへ移した。B・C の再起動の確認（Netflix、Spotify 家族用の保持）は、「カタログから選んだ契約が再起動後に残る」確認の1テストにまとめた。
+- CI から除外する4クラスは [Tests/UITests/README.md](../Tests/UITests/README.md) に一覧がある。除外したクラスの合格は、CI では確認していない。
+- **CI の実行結果（PR #24）**: 5回の実行で、`ui-tests` の失敗を順に解消した。
+  1. 実行 46267382408: `ui-tests` 失敗。**署名なし（`CODE_SIGNING_ALLOWED=NO`）でも、UI テストは Simulator で起動して実行できた**。除外した4クラスは実行されなかった。`InstallmentRegistrationUITests` は、`installment.problem` がフォーム下部の画面外にあり、存在確認に失敗した。監査の4タブはコントラストの指摘で失敗した。
+  2. 実行 46269240324: 名前の入力欄が、スクロールで画面外に出て、`InstallmentRegistration` が失敗した。監査は、最初の指摘で止まっていたため、全件を出すよう `continueAfterFailure` を変えた。
+  3. 実行 46271391206: `InstallmentRegistration` が成功。監査の全指摘が出た（重複を除き 25 件。コントラスト不足 9 件、ほぼ合格 10 件、Dynamic Type の部分的な未対応 6 件）。
+  4. 実行 46273697432: 既知の指摘を台帳（[#25](https://github.com/GooBitGitKome/personal-kakeibo/issues/25)）にして照合した。一部の指摘が `issue.element == nil` で届き、ラベルで照合できず、ホーム・管理・設定の3タブが失敗した。
+  5. 実行 46276044740: 要素が `nil` の指摘を、台帳の件数で照合するよう変更した。**`verify` と `ui-tests` の両方が成功**。`swift test` は 131 件成功、失敗 0。
+- 5回目の `ui-tests`: 14 件の実行のうち 1 件が失敗して再試行された。`testEntryTab` が `Audit failed to complete in time`（監査の時間切れ、143 秒）で失敗し、再試行で成功した。指摘の判定による失敗ではなく、環境の一時的な失敗だった。
+- 移行した3クラス（`FreshStart` 2 件、`InstallmentRegistration`、`SubscriptionServiceSelection` 5 件）は、実行 4 と 5 の2回続けて成功した。
+- 監査の台帳（25 件）は、指摘の原因を切り分けておらず、理由は「標準の見出し」「バーに重なる位置」などの仮説で、**未検証**。#25 で、修正するか理由を確認する。台帳にない指摘や、台帳を超える数の指摘は失敗する。
+- 未実施: 除外した4クラス（ウィジェット3本と `PersistentLaunchUITests`）の実機での実行、シナリオの画面の目視、実機での確認、`main` への push での `ui-tests` の成功、`device-verified` のブランチ保護の設定と確認。
+
 ## リリース v0.2.0・v0.3.0 のタグ（2026-11-28）
 
 利用者（リポジトリの管理者）が、2026-11-28 に、次のコミットへのタグ付けを承認した。実機・署名付きビルドの確認は、承認の時点で未実施で、タグは検証した範囲だけを示す基準点である。

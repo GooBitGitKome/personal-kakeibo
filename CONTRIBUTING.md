@@ -75,7 +75,35 @@ xcodegen generate
 xcodebuild build -project PersonalKakeibo.xcodeproj -scheme PersonalKakeibo -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
 ```
 
-GitHub Actions（[`ci.yml`](.github/workflows/ci.yml)）も同じコマンドを実行します。CI の成功は、署名・実機・CloudKit・UI テストの合格を意味しません。これらは [実機確認手順](docs/device-validation.md) で別に確認し、結果を [検証記録](docs/validation.md) に書きます。
+UI テストは、起動引数 `-uiTestScenario`（`empty`、`accountsOnly`、`withContracts`）でメモリ上のストアから起動するクラスを、Simulator で実行します。共有ストア（App Group）とホーム画面を使う4クラスは除外します。除外の一覧は [Tests/UITests/README.md](Tests/UITests/README.md) にあります。
+
+```sh
+xcodegen generate
+xcodebuild test -project PersonalKakeibo.xcodeproj -scheme PersonalKakeibo -destination 'platform=iOS Simulator,name=<Simulator 名>' \
+  -skip-testing:PersonalKakeiboUITests/QuickExpenseUITests \
+  -skip-testing:PersonalKakeiboUITests/WidgetRegistrationUITests \
+  -skip-testing:PersonalKakeiboUITests/InlineWidgetDisabledButtonsUITests \
+  -skip-testing:PersonalKakeiboUITests/PersistentLaunchUITests \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+GitHub Actions（[`ci.yml`](.github/workflows/ci.yml)）は、パッケージテストと署名なしビルド（`verify`）、UI テスト（`ui-tests`）を実行します。CI の成功は、署名・実機・CloudKit、および CI が除外した4クラスの合格を意味しません。これらは [実機確認手順](docs/device-validation.md) で別に確認し、結果を [検証記録](docs/validation.md) に書きます。
+
+## マージ前の実機確認
+
+`main` へのマージには、プルリクエスト、CI（`verify`、`ui-tests`）の成功、コミットステータス `device-verified` の成功が必要です。設定は GitHub のブランチ保護（または ruleset）で、管理者にも適用します。
+
+1. PR のブランチを `main` の最新へ更新（rebase）し、CI の成功を確認します。
+2. Mac で PR のブランチを実機にインストールし、PR が触れた画面を確認します。CI が除外した4クラスのうち、関係するものも実機で実行します。署名の Team ID は `Config/Signing.local.xcconfig` に書きます（Git に入れません）。
+3. 確認した端末と OS のバージョン、操作、確認していない項目を、PR テンプレートの「受け入れ条件と検証結果」と「未検証の項目」に書きます。
+4. PR の先頭コミットへ、人が `device-verified` を付けます。
+
+   ```sh
+   sha=$(gh pr view <PR 番号> --json headRefOid --jq .headRefOid)
+   gh api "repos/GooBitGitKome/personal-kakeibo/statuses/$sha" -f state=success -f context=device-verified -f description="実機で確認済み"
+   ```
+
+ステータスはコミットに紐づくため、確認後にコミットを追加したり、`main` が進んで更新したりすると、新しい先頭コミットには付きません。その場合は、手順 1 からやり直します。自動処理が `device-verified` を付けることはありません。
 
 ## リリース手順
 

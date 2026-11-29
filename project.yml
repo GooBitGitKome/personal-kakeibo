@@ -105,3 +105,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.PersonalKakeiboUITests
         GENERATE_INFOPLIST_FILE: YES
+schemes:
+  PersonalKakeibo:
+    build:
+      targets:
+        PersonalKakeibo: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PersonalKakeiboUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
