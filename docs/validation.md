@@ -1,5 +1,13 @@
 # 検証記録
 
+## UI テストの CI 実行（add-ui-test-ci、実装中）
+
+実装した内容: 起動引数 `-uiTestScenario`（`empty`、`accountsOnly`、`withContracts`）、`FreshStart`・`InstallmentRegistration`・`SubscriptionServiceSelection` のシナリオ起動への移行、`PersistentLaunchUITests`（再起動後の保持、シナリオなし）、5タブのアクセシビリティ監査、`PersonalKakeibo` スキームへの UI テストの追加、`ci.yml` の `ui-tests` ジョブ。
+
+- 再起動後の保持の確認は、`FreshStart` の `testZSavedEditorsHomeAndRestart` と `SubscriptionServiceSelection` の B・C にあった。シナリオ（メモリ上のストア）は再起動で初期状態に戻るため、`PersistentLaunchUITests` の2テストへ移した。B・C の再起動の確認（Netflix、Spotify 家族用の保持）は、「カタログから選んだ契約が再起動後に残る」確認の1テストにまとめた。
+- CI から除外する4クラスは [Tests/UITests/README.md](../Tests/UITests/README.md) に一覧がある。除外したクラスの合格は、CI では確認していない。
+- **未実施**: 実装した時点では、`swift test`、`xcodegen generate`、`xcodebuild test`、CI の実行のいずれも行っていない（実装環境が Linux で、Xcode がない）。署名なし（`CODE_SIGNING_ALLOWED=NO`）の UI テストが動くか、アクセシビリティ監査の指摘の有無、シナリオの画面での表示は未確認。実行したら、結果をこの節に追記する。
+
 ## リリース v0.2.0・v0.3.0 のタグ（2026-11-28）
 
 利用者（リポジトリの管理者）が、2026-11-28 に、次のコミットへのタグ付けを承認した。実機・署名付きビルドの確認は、承認の時点で未実施で、タグは検証した範囲だけを示す基準点である。
