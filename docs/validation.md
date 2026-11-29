@@ -9,7 +9,7 @@
 - **CI の実行結果（PR #24）**: 5回の実行で、`ui-tests` の失敗を順に解消した。
   1. 実行 46267382408: `ui-tests` 失敗。**署名なし（`CODE_SIGNING_ALLOWED=NO`）でも、UI テストは Simulator で起動して実行できた**。除外した4クラスは実行されなかった。`InstallmentRegistrationUITests` は、`installment.problem` がフォーム下部の画面外にあり、存在確認に失敗した。監査の4タブはコントラストの指摘で失敗した。
   2. 実行 46269240324: 名前の入力欄が、スクロールで画面外に出て、`InstallmentRegistration` が失敗した。監査は、最初の指摘で止まっていたため、全件を出すよう `continueAfterFailure` を変えた。
-  3. 実行 46271391206: `InstallmentRegistration` が成功。監査の全指摘が出た（コントラスト不足 10 件、ほぼ合格 10 件、Dynamic Type の部分的な未対応 7 件。重複を除く）。
+  3. 実行 46271391206: `InstallmentRegistration` が成功。監査の全指摘が出た（重複を除き 25 件。コントラスト不足 9 件、ほぼ合格 10 件、Dynamic Type の部分的な未対応 6 件）。
   4. 実行 46273697432: 既知の指摘を台帳（[#25](https://github.com/GooBitGitKome/personal-kakeibo/issues/25)）にして照合した。一部の指摘が `issue.element == nil` で届き、ラベルで照合できず、ホーム・管理・設定の3タブが失敗した。
   5. 実行 46276044740: 要素が `nil` の指摘を、台帳の件数で照合するよう変更した。**`verify` と `ui-tests` の両方が成功**。`swift test` は 131 件成功、失敗 0。
 - 5回目の `ui-tests`: 14 件の実行のうち 1 件が失敗して再試行された。`testEntryTab` が `Audit failed to complete in time`（監査の時間切れ、143 秒）で失敗し、再試行で成功した。指摘の判定による失敗ではなく、環境の一時的な失敗だった。
