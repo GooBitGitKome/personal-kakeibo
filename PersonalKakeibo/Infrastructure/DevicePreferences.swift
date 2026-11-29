@@ -22,7 +22,8 @@ import PersonalKakeiboDomain
     func setDefault(_ id: UUID?, for type: TransactionType) {
         if type == .expense { defaultExpense = id } else { defaultIncome = id }
         defaults.set(id?.uuidString, forKey: type == .expense ? "defaultExpense" : "defaultIncome")
-        SharedStore.reloadWidgets()
+        // Isolated defaults (UI test scenarios) must not touch the widgets' shared settings.
+        if defaults === UserDefaults.standard { SharedStore.reloadWidgets() }
     }
     func setSlots(_ slots: [ReminderSlot]) throws {
         guard slots.count == 3, ReminderSlot.validate(slots) else { throw StoreError.conflict }

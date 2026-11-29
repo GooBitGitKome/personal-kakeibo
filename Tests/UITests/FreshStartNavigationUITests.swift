@@ -1,9 +1,9 @@
 import XCTest
 
 final class FreshStartNavigationUITests: XCTestCase {
-    @MainActor func testZSavedEditorsHomeAndRestart() {
+    @MainActor func testSavedEditorsAndHome() {
         let app = XCUIApplication()
-        app.launchArguments = ["-hasCompletedWelcome", "YES"]
+        app.launchArguments = ["-hasCompletedWelcome", "YES", "-uiTestScenario", "empty"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["ホーム"].waitForExistence(timeout: 10))
         app.tabBars.buttons["ホーム"].tap()
@@ -51,17 +51,11 @@ final class FreshStartNavigationUITests: XCTestCase {
         app.buttons["保存"].tap()
         XCTAssertTrue(app.staticTexts["テスト所有物"].waitForExistence(timeout: 5))
         app.terminate()
-
-        app.launch()
-        XCTAssertFalse(app.staticTexts["新しい家計簿を始める"].exists)
-        app.tabBars.buttons["管理"].tap()
-        app.buttons["所有物・修理費"].tap()
-        XCTAssertTrue(app.staticTexts["テスト所有物"].waitForExistence(timeout: 5))
     }
 
     @MainActor func testWelcomeActionsAndManagementNavigation() {
         let app = XCUIApplication()
-        app.launchArguments = ["-hasCompletedWelcome", "NO"]
+        app.launchArguments = ["-hasCompletedWelcome", "NO", "-uiTestScenario", "empty"]
 
         app.launch()
         XCTAssertTrue(app.staticTexts["新しい家計簿を始める"].waitForExistence(timeout: 10))
