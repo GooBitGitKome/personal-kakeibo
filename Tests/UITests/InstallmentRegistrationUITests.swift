@@ -109,7 +109,8 @@ final class InstallmentRegistrationUITests: XCTestCase {
         addPayer.tap()
         XCTAssertTrue(app.navigationBars["支払元を追加"].waitForExistence(timeout: 5))
         type("やめる口座", into: app.textFields["quickAccount.name"])
-        app.navigationBars.buttons["キャンセル"].tap()
+        // The registration screen below the sheet has a cancel button too; name the sheet's navigation bar.
+        app.navigationBars["支払元を追加"].buttons["キャンセル"].tap()
         XCTAssertTrue(app.navigationBars["分割払いを登録"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["installment.addPayer"].exists)
         scrollToTop(of: app)
@@ -123,7 +124,8 @@ final class InstallmentRegistrationUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.textFields["installment.total"].exists)
-        toggle.tap()
+        // A tap in the middle of the row misses the switch; tap its trailing edge.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(app.textFields["installment.total"].waitForExistence(timeout: 5))
 
         type("100000", into: app.textFields["installment.principal"])
