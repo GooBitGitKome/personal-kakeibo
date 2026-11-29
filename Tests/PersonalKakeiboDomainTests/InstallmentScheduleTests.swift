@@ -37,6 +37,20 @@ final class InstallmentScheduleTests: XCTestCase {
         assertInvariants(schedule, principal: 30_001, total: 30_001)
     }
 
+    /// The fee-free input of the registration screen sets total = principal; these are its two spec examples.
+    func testFeeFreeEvenSplit() throws {
+        let schedule = try InstallmentSchedule.make(principal: 120_000, total: 120_000, cycles: 12)
+        XCTAssertEqual(schedule.map(\.amount), Array(repeating: 10_000, count: 12))
+        XCTAssertEqual(schedule.map(\.interest), Array(repeating: 0, count: 12))
+        assertInvariants(schedule, principal: 120_000, total: 120_000)
+    }
+
+    func testFeeFreeRemainderGoesToTheLastCycle() throws {
+        let schedule = try InstallmentSchedule.make(principal: 100_000, total: 100_000, cycles: 3)
+        XCTAssertEqual(schedule.map(\.amount), [33_333, 33_333, 33_334])
+        XCTAssertTrue(schedule.allSatisfy { $0.interest == 0 })
+    }
+
     func testTinyPrincipalWithLargeInterest() throws {
         let schedule = try InstallmentSchedule.make(principal: 1, total: 20, cycles: 5)
         assertInvariants(schedule, principal: 1, total: 20)

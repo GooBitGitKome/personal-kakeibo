@@ -1,13 +1,12 @@
 import XCTest
 
-/// Opens the installment registration screen from the `empty` scenario. With no accounts registered
-/// the screen must explain what is missing and keep saving disabled.
+/// The installment registration screen, started from the `empty` scenario (no accounts at all).
 final class InstallmentRegistrationUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    @MainActor func testRegistrationIsBlockedUntilAccountsExist() {
+    @MainActor private func openRegistration() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-hasCompletedWelcome", "YES", "-uiTestScenario", "empty"]
         app.launch()
@@ -20,7 +19,32 @@ final class InstallmentRegistrationUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
         XCTAssertTrue(app.navigationBars["分割払いを登録"].waitForExistence(timeout: 5))
+        return app
+    }
 
+    /// The form is lazy: a row below the fold does not exist until it is scrolled into view.
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp() }
+        XCTAssertTrue(element.exists && element.isHittable, "not reachable: \(element)")
+    }
+
+    @MainActor private func scrollToTop(of app: XCUIApplication) {
+        let name = app.textFields["installment.name"]
+        for _ in 0..<6 where !name.exists { app.swipeDown() }
+    }
+
+    @MainActor private func type(_ text: String, into field: XCUIElement, replacing: Bool = false) {
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        if replacing {
+            let current = (field.value as? String) ?? ""
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        }
+        field.typeText(text)
+    }
+
+    @MainActor func testRegistrationIsBlockedUntilAccountsExist() {
+        let app = openRegistration()
         let save = app.navigationBars.buttons["installment.save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertFalse(save.isEnabled)
@@ -36,6 +60,84 @@ final class InstallmentRegistrationUITests: XCTestCase {
         XCTAssertTrue(problem.exists)
         app.navigationBars.buttons["キャンセル"].tap()
         XCTAssertTrue(app.buttons["contracts.addInstallment"].waitForExistence(timeout: 5))
+        app.terminate()
+    }
+
+    @MainActor func testFeeFreeEstimateAndAccountsCreatedInlineLeadToARegisteredPlan() {
+        let app = openRegistration()
+        type("パソコン", into: app.textFields["installment.name"])
+        type("100000", into: app.textFields["installment.principal"])
+        type("3", into: app.textFields["installment.cycles"], replacing: true)
+
+        let estimate = app.staticTexts["installment.estimate"]
+        XCTAssertTrue(estimate.waitForExistence(timeout: 5))
+        XCTAssertTrue(estimate.label.contains("33,333円"), estimate.label)
+        XCTAssertTrue(estimate.label.contains("最終回 33,334円"), estimate.label)
+
+        let save = app.navigationBars.buttons["installment.save"]
+        XCTAssertFalse(save.isEnabled)
+
+        let addPayer = app.buttons["installment.addPayer"]
+        reveal(addPayer, in: app)
+        addPayer.tap()
+        XCTAssertTrue(app.navigationBars["支払元を追加"].waitForExistence(timeout: 5))
+        type("テスト銀行", into: app.textFields["quickAccount.name"])
+        app.navigationBars.buttons["quickAccount.create"].tap()
+
+        let addLiability = app.buttons["installment.addLiability"]
+        reveal(addLiability, in: app)
+        addLiability.tap()
+        XCTAssertTrue(app.navigationBars["未払口座を追加"].waitForExistence(timeout: 5))
+        type("テストカード", into: app.textFields["quickAccount.name"])
+        app.navigationBars.buttons["quickAccount.create"].tap()
+
+        // The typed values survive the two sheets, and both new accounts are already selected.
+        scrollToTop(of: app)
+        XCTAssertEqual(app.textFields["installment.name"].value as? String, "パソコン")
+        let enabled = NSPredicate(format: "isEnabled == true")
+        wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: save)], timeout: 10)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["パソコン"].waitForExistence(timeout: 10))
+        app.terminate()
+    }
+
+    @MainActor func testCancellingAccountCreationCreatesNothing() {
+        let app = openRegistration()
+        type("パソコン", into: app.textFields["installment.name"])
+        let addPayer = app.buttons["installment.addPayer"]
+        reveal(addPayer, in: app)
+        addPayer.tap()
+        XCTAssertTrue(app.navigationBars["支払元を追加"].waitForExistence(timeout: 5))
+        type("やめる口座", into: app.textFields["quickAccount.name"])
+        app.navigationBars.buttons["キャンセル"].tap()
+        XCTAssertTrue(app.navigationBars["分割払いを登録"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["installment.addPayer"].exists)
+        scrollToTop(of: app)
+        XCTAssertEqual(app.textFields["installment.name"].value as? String, "パソコン")
+        app.terminate()
+    }
+
+    @MainActor func testFeeToggleAndDetailsAreOffAndCollapsedByDefault() {
+        let app = openRegistration()
+        let toggle = app.switches["installment.hasFee"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.textFields["installment.total"].exists)
+        toggle.tap()
+        XCTAssertTrue(app.textFields["installment.total"].waitForExistence(timeout: 5))
+
+        type("100000", into: app.textFields["installment.principal"])
+        type("110000", into: app.textFields["installment.total"])
+        type("10", into: app.textFields["installment.cycles"], replacing: true)
+        let estimate = app.staticTexts["installment.estimate"]
+        XCTAssertTrue(estimate.waitForExistence(timeout: 5))
+        XCTAssertTrue(estimate.label.contains("11,000円"), estimate.label)
+
+        XCTAssertFalse(app.textFields["メモ"].exists)
+        let details = app.buttons["詳細"].firstMatch
+        reveal(details, in: app)
+        details.tap()
+        XCTAssertTrue(app.textFields["メモ"].waitForExistence(timeout: 5))
         app.terminate()
     }
 }
