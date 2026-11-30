@@ -52,7 +52,10 @@ final class HomeCommitmentUITests: XCTestCase {
         let modes = app.segmentedControls.firstMatch
         XCTAssertTrue(modes.waitForExistence(timeout: 5))
         modes.buttons["実質家計簿"].tap()
-        XCTAssertTrue(app.staticTexts["今月の予算と固定的な支払い"].waitForExistence(timeout: 5))
+        // Tapping the mode picker (below the card) scrolls the list; the card is lazy, so go back to the top.
+        let header = app.staticTexts["今月の予算と固定的な支払い"]
+        for _ in 0..<6 where !header.exists { app.swipeDown() }
+        XCTAssertTrue(header.exists)
         XCTAssertTrue(element("commitment.budget", in: app).exists)
         app.terminate()
     }

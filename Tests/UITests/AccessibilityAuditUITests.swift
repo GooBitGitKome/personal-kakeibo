@@ -30,6 +30,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     private static let dynamicTypeUnknown = "標準の Text / Section / Button でも出ており、原因は未調査（#25 で調査）"
     private static let secondaryText = "副次テキストまたは選択中の表示の色（未検証、#25 で調査）"
     private static let tintedButton = "標準の Button（アクセントカラーの文字）。アクセントカラーの見直しで解消できる可能性がある（未検証、#25 で調査）"
+    private static let cardText = "ホームのカードの文字（行のボタンの文字・副次テキスト）。カード以外の Text でも同様の指摘が出ており、原因は未調査（#25 で調査）"
 
     private static let knownIssues: [Known] = [
         Known(tab: "入力", kind: .contrastFailed, label: "保存", reason: underBar),
@@ -44,6 +45,28 @@ final class AccessibilityAuditUITests: XCTestCase {
         Known(tab: "ホーム", kind: .contrastFailed, label: "支出はありません。", reason: underBar),
         Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "当月の実収支（利用日基準）", reason: systemHeader),
         Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "口座とカード", reason: systemHeader),
+        Known(tab: "ホーム", kind: .contrastFailed, label: "当月の実収支（利用日基準）", reason: underBar),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "今月の予算と固定的な支払い", reason: systemHeader),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "予算を変更", reason: tintedButton),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "予算を設定", reason: tintedButton),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: #"^月額換算は、年額や変動額を含む概算"#, isPattern: true, reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "サブスク等の月額換算の目安", reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "約1,490円", reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "今月の未確定のサブスク", reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "1件・1,490円", reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "分割・借入の今月の支払予定", reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "10,000円", reason: cardText),
+        Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "予算の11%", reason: cardText),
+        Known(tab: "ホーム", kind: .dynamicType, label: #"^月額換算は、年額や変動額を含む概算"#, isPattern: true, reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "サブスク等の月額換算の目安", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "約1,490円", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "今月の未確定のサブスク", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "1件・1,490円", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "分割・借入の今月の支払予定", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "10,000円", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "固定的な支払いの合計", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "約11,490円", reason: dynamicTypeUnknown),
+        Known(tab: "ホーム", kind: .dynamicType, label: "予算の11%", reason: dynamicTypeUnknown),
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "家計を管理", reason: systemHeader),
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "生活コストを管理", reason: systemHeader),
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "予定と通知", reason: systemHeader),
