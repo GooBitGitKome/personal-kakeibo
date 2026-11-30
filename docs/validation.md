@@ -1,5 +1,19 @@
 # 検証記録
 
+## 登録の入口の統一（#20、PR #28、2026-11-30）
+
+- CI（実行 46324519267）: `verify` と `ui-tests` の両方が成功。`swift test` は 134 件成功、失敗 0（`ContractFilterTests` 3 件を含む）。`RegistrationEntryUITests` の6本（すぐ登録の3画面、ホームと管理の「＋」、保存後にホームへ戻る、初回案内の分割払い、絞り込みと分割払いの行）が成功した。
+- 最初の実行は、`ContentView.swift` の式が型検査の時間制限を超えて失敗した（式を分割して修正）。続く実行では、管理タブの監査に5件の指摘が増え（台帳に追加、[#25](https://github.com/GooBitGitKome/personal-kakeibo/issues/25)）、絞り込みのテストが、遅延描画で画面外の行を探していた（絞り込み後に探すよう修正）。
+- 実機: リポジトリの管理者が「確認完了」と報告した（2026-11-30）。端末・OS・確認した項目・最大の文字サイズと VoiceOver の結果は、報告に含まれておらず**未記録**。`device-verified` は、この報告を受けて先頭コミットに付けた。
+- 契約一覧の「支出カテゴリ別の小計」は、なくなった（設計上のトレードオフ）。
+
+## `main` の保護（2026-11-29）
+
+- `main` への push の CI（実行 46319627285）で、`verify` と `ui-tests` が成功した（`add-ui-test-ci` のタスク 3.2）。
+- 管理者の権限で、ruleset `main protection`（id 28357613）を作成した。PR 必須（承認 0 件）、必須チェック（`Package tests and Simulator build`、`UI tests on iOS Simulator`、`device-verified`）、最新化必須、直線履歴（squash のみ）、強制 push と削除の禁止。バイパスなし。
+- PR #28 は、`device-verified` を付けるまでマージ不可（`blocked`）で、付けた後にマージできた。`device-verified` を付けずにマージできないことの確認は、ドラフトの状態の PR でのみ行った。
+- 課題: 文書のみの PR にも `device-verified` が必須になる。実機で確認するものがない PR には、説明を「実機確認の対象なし」として人が付ける運用を提案中（未決）。
+
 ## UI テストの CI 実行（add-ui-test-ci、PR #24）
 
 実装した内容: 起動引数 `-uiTestScenario`（`empty`、`accountsOnly`、`withContracts`）、`FreshStart`・`InstallmentRegistration`・`SubscriptionServiceSelection` のシナリオ起動への移行、`PersistentLaunchUITests`（再起動後の保持、シナリオなし）、5タブのアクセシビリティ監査、`PersonalKakeibo` スキームへの UI テストの追加、`ci.yml` の `ui-tests` ジョブ。
