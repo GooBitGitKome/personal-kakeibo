@@ -3,6 +3,8 @@ import SwiftUI
 struct SubscriptionServicePickerView: View {
     @Binding var name: String
     let onManualEntry: () -> Void
+    /// Called when the list has closed, after `onManualEntry` if the user chose manual entry.
+    var onClosed: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var pendingService: SubscriptionService?
     @State private var enteringManually = false
@@ -27,6 +29,7 @@ struct SubscriptionServicePickerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
             if enteringManually { onManualEntry() }
+            onClosed()
         }
         .alert("サービス名を置き換えますか？", isPresented: Binding(
             get: { pendingService != nil },
