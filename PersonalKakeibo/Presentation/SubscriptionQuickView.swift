@@ -58,7 +58,14 @@ struct SubscriptionQuickView: View {
                 }, onSelected: { focusAfterList = .amount })
             }
             .onChange(of: choosingService) { _, isOpen in
-                if !isOpen { focus = focusAfterList; focusAfterList = .amount }
+                guard !isOpen else { return }
+                // The form is still being revealed while the list pops, and a focus change made now is
+                // dropped. Wait for the transition, then move focus.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    focus = focusAfterList
+                    focusAfterList = .amount
+                }
             }
             .onAppear { focus = .amount }
             .toolbar {
