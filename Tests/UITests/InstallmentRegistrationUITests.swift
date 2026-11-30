@@ -138,9 +138,11 @@ final class InstallmentRegistrationUITests: XCTestCase {
         // The bonus switch lives inside "詳細": absent while folded, present once opened.
         let bonus = app.switches["installment.useBonus"]
         XCTAssertFalse(bonus.exists)
-        let details = app.buttons["詳細"].firstMatch
+        let details = app.buttons["installment.detailsToggle"]
         reveal(details, in: app)
+        XCTAssertEqual(details.value as? String, "閉じています")
         details.tap()
+        XCTAssertEqual(details.value as? String, "開いています")
         for _ in 0..<6 where !bonus.exists { app.swipeUp() }
         XCTAssertTrue(bonus.exists)
         app.terminate()

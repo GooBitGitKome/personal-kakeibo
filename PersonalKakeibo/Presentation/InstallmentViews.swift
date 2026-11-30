@@ -211,9 +211,23 @@ struct InstallmentRegisterView: View {
         }
     }
 
+    /// An explicit button, not a DisclosureGroup: a plain action that XCUITest and VoiceOver can drive and
+    /// that reports its state ("開いています" / "閉じています").
     @ViewBuilder private var detailsSection: some View {
         Section {
-            DisclosureGroup("詳細", isExpanded: $showDetails) {
+            Button {
+                showDetails.toggle()
+            } label: {
+                HStack {
+                    Text("詳細").foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: showDetails ? "chevron.up" : "chevron.down")
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+            }
+            .accessibilityIdentifier("installment.detailsToggle")
+            .accessibilityValue(showDetails ? "開いています" : "閉じています")
+            if showDetails {
                 DatePicker("購入日", selection: $purchaseDate, displayedComponents: .date)
                 Picker("支出カテゴリ", selection: $categoryId) {
                     ForEach(model.categories.filter { $0.type == .expense && !$0.isArchived }) {
@@ -227,7 +241,6 @@ struct InstallmentRegisterView: View {
                 }
                 TextField("メモ", text: $memo, axis: .vertical).accessibilityIdentifier("installment.memo")
             }
-            .accessibilityIdentifier("installment.details")
         }
     }
 
