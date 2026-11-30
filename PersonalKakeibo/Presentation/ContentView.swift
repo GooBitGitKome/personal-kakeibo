@@ -378,6 +378,7 @@ struct AnalyticsView: View {
     @State private var trend: [(month: String, income: Int64, expense: Int64)] = []
     @State private var effectiveTrend: [(month: String, amount: Int64)] = []
     @State private var annual: (income: Int64, expense: Int64)?
+    @State private var editingBudget = false
 
     private var dueThisMonth: Int64? {
         try? model.pendingPayments.filter { model.month.range.contains($0.dueDate) }
@@ -411,6 +412,7 @@ struct AnalyticsView: View {
     var body: some View {
         List {
             MonthControl(model: model)
+            CommitmentCard(model: model) { editingBudget = true }
             modePicker
             if mode == .real {
                 realContent
@@ -422,6 +424,7 @@ struct AnalyticsView: View {
         }
         .navigationTitle("ホーム")
         .toolbar { ToolbarItem(placement: .primaryAction) { RegistrationMenu(model: model) } }
+        .sheet(isPresented: $editingBudget) { MonthlyBudgetSheet(model: model) }
         .task(id: trendTaskID) {
             loadTrend()
         }
