@@ -7,7 +7,11 @@ final class FreshStartNavigationUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["ホーム"].waitForExistence(timeout: 10))
         app.tabBars.buttons["ホーム"].tap()
-        XCTAssertTrue(app.staticTexts["当月の実収支（利用日基準）"].waitForExistence(timeout: 5))
+        // The commitment card sits on top; the list is lazy, so the sections below it exist once scrolled to.
+        XCTAssertTrue(app.staticTexts["今月の予算と固定的な支払い"].waitForExistence(timeout: 5))
+        for _ in 0..<5 where !app.staticTexts["当月の実収支（利用日基準）"].exists { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["当月の実収支（利用日基準）"].exists)
+        for _ in 0..<5 where !app.staticTexts["口座とカード"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["口座とカード"].exists)
         for _ in 0..<5 where !app.staticTexts["これからの支払い"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["これからの支払い"].exists)

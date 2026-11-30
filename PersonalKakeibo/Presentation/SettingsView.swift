@@ -11,7 +11,6 @@ struct ExportDocument: FileDocument {
 }
 struct SettingsView: View {
     @Bindable var model: KakeiboViewModel
-    @State private var budgetAmount = ""
     @State private var document: ExportDocument?
     @State private var contentType: UTType = .json
     @State private var exporting = false
@@ -29,20 +28,7 @@ struct SettingsView: View {
             }
             Section("月間予算") {
                 MonthControl(model: model)
-                if let budget = model.budget, let summary = model.summary {
-                    Text("予算 " + yen(budget.amount))
-                    Text("使用額 " + yen(summary.expense))
-                    Text("残額 " + yen(budget.amount - summary.expense))
-                    Text("使用率 " + (Double(summary.expense) / Double(budget.amount) * 100).formatted(.number.precision(.fractionLength(1))) + "%")
-                    ProgressView(value: min(1, Double(summary.expense) / Double(budget.amount)))
-                } else { Text("予算未設定") }
-                TextField("予算額", text: $budgetAmount).keyboardType(.numberPad)
-                Button("予算を保存") {
-                    model.perform {
-                        try model.setBudget(budgetAmount)
-                        budgetAmount = ""
-                    }
-                }
+                MonthlyBudgetEditor(model: model)
             }
             Section("iCloud") {
                 if model.duplicateWarning { Text("同期による重複を検出しました。最新の値を表示しています。重複データの変更・復元は開発者による確認が必要です。") }
