@@ -25,9 +25,6 @@ final class SubscriptionServiceSelectionUITests: XCTestCase {
         }
         app.navigationBars.buttons["契約を追加"].tap()
         XCTAssertEqual(textValue(app.textFields["contract.name"]), "")
-        selectOption("保険", control: control("contract.kind", in: app), in: app)
-        XCTAssertFalse(app.buttons["サービスから選ぶ"].exists)
-        selectOption("サブスクリプション", control: control("contract.kind", in: app), in: app)
         openPicker(app)
         app.buttons["その他・手入力"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))

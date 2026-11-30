@@ -3,6 +3,8 @@ import SwiftUI
 struct SubscriptionServicePickerView: View {
     @Binding var name: String
     let onManualEntry: () -> Void
+    /// Called after a service name has been applied, just before the picker closes.
+    var onSelected: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var pendingService: SubscriptionService?
     @State private var enteringManually = false
@@ -54,6 +56,7 @@ struct SubscriptionServicePickerView: View {
     private func apply(_ service: SubscriptionService) {
         name = service.name
         pendingService = nil
+        onSelected()
         dismiss()
     }
 }
