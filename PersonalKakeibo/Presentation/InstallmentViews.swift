@@ -225,7 +225,7 @@ struct InstallmentRegisterView: View {
                 if registerAsset {
                     TextField("使用予定月数", text: $usefulMonths).keyboardType(.numberPad)
                 }
-                TextField("メモ", text: $memo, axis: .vertical)
+                TextField("メモ", text: $memo, axis: .vertical).accessibilityIdentifier("installment.memo")
             }
             .accessibilityIdentifier("installment.details")
         }
