@@ -50,10 +50,36 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
 
-  ui-tests:
-    name: UI tests on iOS Simulator
+  # The UI tests run in shards, one job per group of classes, so that one slow or queued macOS runner does not
+  # hold up everything. The required check "UI tests on iOS Simulator" is the gate job below, which needs them all.
+  #
+  # Not run in CI (they use the real shared store or the Home Screen; run them on a device, see
+  # Tests/UITests/README.md): PersonalKakeiboUITests/QuickExpenseUITests,
+  # PersonalKakeiboUITests/WidgetRegistrationUITests, PersonalKakeiboUITests/InlineWidgetDisabledButtonsUITests,
+  # PersonalKakeiboUITests/PersistentLaunchUITests.
+  # scripts/check-ui-test-classes.sh fails when a class under Tests/UITests is in no shard and not in that list.
+  ui-tests-shard:
+    name: UI tests shard (${{ matrix.name }})
     runs-on: macos-26
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: service-selection
+            classes: >-
+              -only-testing:PersonalKakeiboUITests/SubscriptionServiceSelectionUITests
+          - name: audit-and-welcome
+            classes: >-
+              -only-testing:PersonalKakeiboUITests/AccessibilityAuditUITests
+              -only-testing:PersonalKakeiboUITests/FreshStartNavigationUITests
+          - name: installment-and-entry
+            classes: >-
+              -only-testing:PersonalKakeiboUITests/InstallmentRegistrationUITests
+              -only-testing:PersonalKakeiboUITests/RegistrationEntryUITests
+          - name: quick-subscription
+            classes: >-
+              -only-testing:PersonalKakeiboUITests/SubscriptionQuickUITests
     steps:
       - uses: actions/checkout@v4
 
@@ -84,9 +110,7 @@ jobs:
           fi
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
 
-      # The classes skipped here use the real shared store or the Home Screen and are run on a device.
-      # Keep this list in sync with Tests/UITests/README.md.
-      - name: Run the UI tests
+      - name: Run the UI tests of this shard
         run: |
           xcodebuild test \
             -project PersonalKakeibo.xcodeproj \
@@ -95,16 +119,32 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/ui-tests.xcresult" \
             -retry-tests-on-failure \
             -test-iterations 2 \
-            -skip-testing:PersonalKakeiboUITests/QuickExpenseUITests \
-            -skip-testing:PersonalKakeiboUITests/WidgetRegistrationUITests \
-            -skip-testing:PersonalKakeiboUITests/InlineWidgetDisabledButtonsUITests \
-            -skip-testing:PersonalKakeiboUITests/PersistentLaunchUITests \
+            ${{ matrix.classes }} \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Keep the result bundle
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-tests-xcresult
+          name: ui-tests-xcresult-${{ matrix.name }}
           path: ${{ runner.temp }}/ui-tests.xcresult
           if-no-files-found: warn
+
+  # The required check. It runs on Linux, so it does not wait for a macOS runner, and it fails when any shard
+  # failed or was cancelled, or when a UI test class would run nowhere.
+  ui-tests:
+    name: UI tests on iOS Simulator
+    runs-on: ubuntu-latest
+    needs: ui-tests-shard
+    if: ${{ always() }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Every UI test class is in a shard or in the not-run list
+        run: scripts/check-ui-test-classes.sh
+
+      - name: Every shard succeeded
+        run: |
+          result="${{ needs.ui-tests-shard.result }}"
+          echo "UI test shards: $result"
+          [ "$result" = "success" ]
