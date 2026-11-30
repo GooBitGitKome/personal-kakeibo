@@ -118,7 +118,7 @@ final class InstallmentRegistrationUITests: XCTestCase {
         app.terminate()
     }
 
-    @MainActor func testFeeToggleAndDetailsAreOffAndCollapsedByDefault() {
+    @MainActor func testFeeToggleIsOffByDefaultAndShowsTheTotalWhenOn() {
         let app = openRegistration()
         let toggle = app.switches["installment.hasFee"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
@@ -134,15 +134,20 @@ final class InstallmentRegistrationUITests: XCTestCase {
         let estimate = app.staticTexts["installment.estimate"]
         XCTAssertTrue(estimate.waitForExistence(timeout: 5))
         XCTAssertTrue(estimate.label.contains("11,000円"), estimate.label)
+        app.terminate()
+    }
 
-        // The bonus switch lives inside "詳細": absent while folded, present once opened.
+    @MainActor func testDetailsAreFoldedByDefaultAndOpenWithTheButton() {
+        let app = openRegistration()
+        // Opened before anything is typed: with the number pad up, a button near the bottom edge can sit under it.
         let bonus = app.switches["installment.useBonus"]
         XCTAssertFalse(bonus.exists)
         let details = app.buttons["installment.detailsToggle"]
         reveal(details, in: app)
         XCTAssertEqual(details.value as? String, "閉じています")
         details.tap()
-        XCTAssertEqual(details.value as? String, "開いています")
+        let opened = NSPredicate(format: "value == %@", "開いています")
+        wait(for: [XCTNSPredicateExpectation(predicate: opened, object: details)], timeout: 5)
         for _ in 0..<6 where !bonus.exists { app.swipeUp() }
         XCTAssertTrue(bonus.exists)
         app.terminate()
