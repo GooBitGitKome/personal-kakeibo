@@ -35,10 +35,14 @@ final class InstallmentRegistrationUITests: XCTestCase {
 
     @MainActor private func type(_ text: String, into field: XCUIElement, replacing: Bool = false) {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
         if replacing {
+            // The number is right-aligned: a tap in the middle of the field puts the caret before it, and
+            // deleting there removes nothing. Tap the trailing edge so the caret goes after the text.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
             let current = (field.value as? String) ?? ""
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        } else {
+            field.tap()
         }
         field.typeText(text)
     }
@@ -150,6 +154,21 @@ final class InstallmentRegistrationUITests: XCTestCase {
         wait(for: [XCTNSPredicateExpectation(predicate: opened, object: details)], timeout: 5)
         for _ in 0..<6 where !bonus.exists { app.swipeUp() }
         XCTAssertTrue(bonus.exists)
+        app.terminate()
+    }
+
+    @MainActor func testNumberFieldsShowTheirNameAndUnitEvenWhenFilled() {
+        let app = openRegistration()
+        // The cycle count starts as "12"; without a visible name and unit it is a bare number.
+        let cycles = app.textFields["installment.cycles"]
+        XCTAssertTrue(cycles.waitForExistence(timeout: 5))
+        XCTAssertEqual(cycles.value as? String, "12")
+        XCTAssertEqual(cycles.label, "支払回数（回）")
+        XCTAssertTrue(app.staticTexts["支払回数"].exists)
+
+        type("100000", into: app.textFields["installment.principal"])
+        XCTAssertEqual(app.textFields["installment.principal"].label, "購入額（元本）（円）")
+        XCTAssertTrue(app.staticTexts["購入額（元本）"].exists)
         app.terminate()
     }
 }

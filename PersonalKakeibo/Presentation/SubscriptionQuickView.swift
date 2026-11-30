@@ -26,11 +26,12 @@ struct SubscriptionQuickView: View {
     @State private var showDetails = false
     @State private var choosingService = false
     @State private var error: String?
-    @FocusState private var focus: Field?
+    @FocusState private var nameFocused: Bool
+    @FocusState private var amountFocused: Bool
     /// Set while the service list reports a manual entry, so that closing it does not also focus the amount.
     @State private var manualEntryRequested = false
-
-    private enum Field { case name, amount }
+    /// The form appears again after the service list closes; only the first appearance may take the focus.
+    @State private var hasTakenInitialFocus = false
 
     init(model: KakeiboViewModel) {
         self.model = model
@@ -56,13 +57,21 @@ struct SubscriptionQuickView: View {
                 // effect (a change made while the list is still popping is dropped).
                 SubscriptionServicePickerView(name: $name, onManualEntry: {
                     manualEntryRequested = true
-                    focus = .name
+                    amountFocused = false
+                    nameFocused = true
                 }, onClosed: {
-                    if !manualEntryRequested { focus = .amount }
+                    if !manualEntryRequested {
+                        nameFocused = false
+                        amountFocused = true
+                    }
                     manualEntryRequested = false
                 })
             }
-            .onAppear { focus = .amount }
+            .onAppear {
+                guard !hasTakenInitialFocus else { return }
+                hasTakenInitialFocus = true
+                amountFocused = true
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -79,15 +88,15 @@ struct SubscriptionQuickView: View {
     @ViewBuilder private var essentials: some View {
         Section {
             Button("サービスから選ぶ") {
-                focus = nil
+                nameFocused = false
+                amountFocused = false
                 choosingService = true
             }
             TextField("サービス・契約名", text: $name)
-                .focused($focus, equals: .name)
+                .focused($nameFocused)
                 .accessibilityIdentifier("contract.name")
-            TextField("予定支払額", text: $amount).keyboardType(.numberPad)
-                .focused($focus, equals: .amount)
-                .accessibilityIdentifier("contract.amount")
+            UnitField(title: "予定支払額", unit: "円", text: $amount, identifier: "contract.amount",
+                      focus: $amountFocused)
             Picker("周期", selection: $cycle) {
                 ForEach(QuickSubscription.Cycle.allCases) { Text($0.label).tag($0) }
             }
