@@ -151,18 +151,15 @@ struct InstallmentRegisterView: View {
     @ViewBuilder private var purchaseSection: some View {
         Section("購入") {
             TextField("名前（例: パソコン）", text: $name).accessibilityIdentifier("installment.name")
-            TextField("購入額（元本）", text: $principal).keyboardType(.numberPad)
-                .accessibilityIdentifier("installment.principal")
+            UnitField(title: "購入額（元本）", unit: "円", text: $principal, identifier: "installment.principal")
             Toggle("手数料・利息あり", isOn: $hasFee).accessibilityIdentifier("installment.hasFee")
             if hasFee {
-                TextField("支払総額（手数料・利息を含む）", text: $total).keyboardType(.numberPad)
-                    .accessibilityIdentifier("installment.total")
+                UnitField(title: "支払総額（手数料・利息を含む）", unit: "円", text: $total, identifier: "installment.total")
             } else {
                 Text("手数料・利息がある場合はオンにして、支払総額を入力してください。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            TextField("回数", text: $cycles).keyboardType(.numberPad)
-                .accessibilityIdentifier("installment.cycles")
+            UnitField(title: "支払回数", unit: "回", text: $cycles, identifier: "installment.cycles", prompt: "12")
             DatePicker("初回支払日", selection: $firstDue, displayedComponents: .date)
             if let estimate {
                 Text(estimate).font(.headline).monospacedDigit()
@@ -201,8 +198,7 @@ struct InstallmentRegisterView: View {
     @ViewBuilder private var bonusFields: some View {
         Toggle("ボーナス月に加算する", isOn: $useBonus).accessibilityIdentifier("installment.useBonus")
         if useBonus {
-            TextField("ボーナス月ごとの加算額", text: $bonusAmount).keyboardType(.numberPad)
-                .accessibilityIdentifier("installment.bonusAmount")
+            UnitField(title: "ボーナス月ごとの加算額", unit: "円", text: $bonusAmount, identifier: "installment.bonusAmount")
             ForEach(1...12, id: \.self) { month in
                 Toggle("\(month)月", isOn: monthBinding(month))
             }
@@ -237,7 +233,8 @@ struct InstallmentRegisterView: View {
                 bonusFields
                 Toggle("購入した所有物として登録", isOn: $registerAsset)
                 if registerAsset {
-                    TextField("使用予定月数", text: $usefulMonths).keyboardType(.numberPad)
+                    UnitField(title: "使用予定月数", unit: "か月", text: $usefulMonths, identifier: "installment.usefulMonths",
+                              prompt: "36")
                 }
                 TextField("メモ", text: $memo, axis: .vertical).accessibilityIdentifier("installment.memo")
             }
