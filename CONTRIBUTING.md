@@ -87,7 +87,7 @@ xcodebuild test -project PersonalKakeibo.xcodeproj -scheme PersonalKakeibo -dest
   CODE_SIGNING_ALLOWED=NO
 ```
 
-GitHub Actions（[`ci.yml`](.github/workflows/ci.yml)）は、パッケージテストと署名なしビルド（`verify`）、UI テスト（`ui-tests`）を実行します。CI の成功は、署名・実機・CloudKit、および CI が除外した4クラスの合格を意味しません。これらは [実機確認手順](docs/device-validation.md) で別に確認し、結果を [検証記録](docs/validation.md) に書きます。
+GitHub Actions（[`ci.yml`](.github/workflows/ci.yml)）は、パッケージテストと署名なしビルド（`verify`）、UI テスト（4つのシャードと、その成功を確認する集約ジョブ `ui-tests`）を実行します。UI テストのクラスを足したときは、シャードに加えます（[Tests/UITests/README.md](Tests/UITests/README.md)）。CI の成功は、署名・実機・CloudKit、および CI が除外した4クラスの合格を意味しません。これらは [実機確認手順](docs/device-validation.md) で別に確認し、結果を [検証記録](docs/validation.md) に書きます。
 
 ## マージ前の実機確認
 
