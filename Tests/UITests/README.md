@@ -11,7 +11,7 @@
 
 ## CI から除外するクラス
 
-次の4クラスは、シナリオ起動にできないため、CI（`.github/workflows/ci.yml` の `ui-tests`）で `-skip-testing` により除外します。CI の成功は、これらの合格を意味しません。実機で実行し、結果を PR に記録します（[実機確認手順](../../docs/device-validation.md)）。
+次の4クラスは、シナリオ起動にできないため、CI で実行しません（`.github/workflows/ci.yml` の「CI で実行しない」のコメントに一覧がある）。CI の成功は、これらの合格を意味しません。実機で実行し、結果を PR に記録します（[実機確認手順](../../docs/device-validation.md)）。
 
 | クラス | 除外する理由 |
 |---|---|
@@ -20,4 +20,8 @@
 | `InlineWidgetDisabledButtonsUITests` | 同上 |
 | `PersistentLaunchUITests` | アプリの再起動をまたいで保存内容を確認するため、永続ストアが必要 |
 
-除外の指定を変えるときは、この表と `ci.yml` を同時に更新します。
+除外のクラスを変えるときは、この表と `ci.yml` のコメントを同時に更新します。
+
+## CI のシャード
+
+CI は、UI テストを4つのジョブ（`UI tests shard (…)`）に分け、並列に実行します。必須チェック「UI tests on iOS Simulator」は、全シャードの成功を確認する集約ジョブです（Linux で動きます）。クラスを足したときは、`ci.yml` の `ui-tests-shard` の `matrix` のどれかに `-only-testing:PersonalKakeiboUITests/<クラス名>` を足してください。どのシャードにも、除外の一覧にも入っていないクラスがあると、集約ジョブが `scripts/check-ui-test-classes.sh` で失敗します（実行されないテストを防ぐため）。
