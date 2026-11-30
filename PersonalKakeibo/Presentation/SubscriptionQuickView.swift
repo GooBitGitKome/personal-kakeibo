@@ -30,6 +30,8 @@ struct SubscriptionQuickView: View {
     @FocusState private var amountFocused: Bool
     /// Set while the service list reports a manual entry, so that closing it does not also focus the amount.
     @State private var manualEntryRequested = false
+    /// The form appears again after the service list closes; only the first appearance may take the focus.
+    @State private var hasTakenInitialFocus = false
 
     init(model: KakeiboViewModel) {
         self.model = model
@@ -55,13 +57,21 @@ struct SubscriptionQuickView: View {
                 // effect (a change made while the list is still popping is dropped).
                 SubscriptionServicePickerView(name: $name, onManualEntry: {
                     manualEntryRequested = true
+                    amountFocused = false
                     nameFocused = true
                 }, onClosed: {
-                    if !manualEntryRequested { amountFocused = true }
+                    if !manualEntryRequested {
+                        nameFocused = false
+                        amountFocused = true
+                    }
                     manualEntryRequested = false
                 })
             }
-            .onAppear { amountFocused = true }
+            .onAppear {
+                guard !hasTakenInitialFocus else { return }
+                hasTakenInitialFocus = true
+                amountFocused = true
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
