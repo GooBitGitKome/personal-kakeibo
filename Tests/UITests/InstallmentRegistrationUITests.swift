@@ -135,14 +135,14 @@ final class InstallmentRegistrationUITests: XCTestCase {
         XCTAssertTrue(estimate.waitForExistence(timeout: 5))
         XCTAssertTrue(estimate.label.contains("11,000円"), estimate.label)
 
-        // A multi-line TextField is a text view, so look it up by identifier, whatever its element type.
-        let memo = app.descendants(matching: .any)["installment.memo"]
-        XCTAssertFalse(memo.exists)
+        // The bonus switch lives inside "詳細": absent while folded, present once opened.
+        let bonus = app.switches["installment.useBonus"]
+        XCTAssertFalse(bonus.exists)
         let details = app.buttons["詳細"].firstMatch
         reveal(details, in: app)
         details.tap()
-        for _ in 0..<6 where !memo.exists { app.swipeUp() }
-        XCTAssertTrue(memo.exists)
+        for _ in 0..<6 where !bonus.exists { app.swipeUp() }
+        XCTAssertTrue(bonus.exists)
         app.terminate()
     }
 }
