@@ -27,8 +27,8 @@ struct SubscriptionQuickView: View {
     @State private var choosingService = false
     @State private var error: String?
     @FocusState private var focus: Field?
-    /// Where focus goes when the service list closes: the amount after a choice, the name for manual entry.
-    @State private var focusAfterList: Field = .amount
+    /// Set while the service list reports a manual entry, so that closing it does not also focus the amount.
+    @State private var manualEntryRequested = false
 
     private enum Field { case name, amount }
 
@@ -52,20 +52,15 @@ struct SubscriptionQuickView: View {
             .navigationTitle("契約を追加")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $choosingService) {
+                // Focus is moved from the list's own onDisappear, the point where a focus change takes
+                // effect (a change made while the list is still popping is dropped).
                 SubscriptionServicePickerView(name: $name, onManualEntry: {
-                    focusAfterList = .name
+                    manualEntryRequested = true
                     focus = .name
-                }, onSelected: { focusAfterList = .amount })
-            }
-            .onChange(of: choosingService) { _, isOpen in
-                guard !isOpen else { return }
-                // The form is still being revealed while the list pops, and a focus change made now is
-                // dropped. Wait for the transition, then move focus.
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(400))
-                    focus = focusAfterList
-                    focusAfterList = .amount
-                }
+                }, onClosed: {
+                    if !manualEntryRequested { focus = .amount }
+                    manualEntryRequested = false
+                })
             }
             .onAppear { focus = .amount }
             .toolbar {
