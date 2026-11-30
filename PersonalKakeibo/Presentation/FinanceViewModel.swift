@@ -51,6 +51,7 @@ extension KakeiboViewModel {
     }
     func saveContract(_ contract: FinanceContract) throws {
         try FinanceUseCases(repository: store).saveContract(contract)
+        preferences.setLastContractCategory(contract.categoryId)
         refresh(); requestNotifications()
     }
     func saveAsset(_ asset: OwnedAsset) throws {

@@ -47,7 +47,7 @@ struct ContentView: View {
         }
         .sheet(item: $model.registration) { route in
             switch route {
-            case .subscription: ContractEditorView(model: model, existing: nil)
+            case .subscription: SubscriptionQuickView(model: model)
             case .installment: InstallmentRegisterView(model: model)
             case .asset: AssetEditorView(model: model, existing: nil)
             }
