@@ -77,9 +77,10 @@ jobs:
             classes: >-
               -only-testing:PersonalKakeiboUITests/InstallmentRegistrationUITests
               -only-testing:PersonalKakeiboUITests/RegistrationEntryUITests
-          - name: quick-subscription
+          - name: quick-subscription-and-home
             classes: >-
               -only-testing:PersonalKakeiboUITests/SubscriptionQuickUITests
+              -only-testing:PersonalKakeiboUITests/HomeCommitmentUITests
     steps:
       - uses: actions/checkout@v4
 
