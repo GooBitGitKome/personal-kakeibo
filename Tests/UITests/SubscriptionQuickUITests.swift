@@ -34,6 +34,9 @@ final class SubscriptionQuickUITests: XCTestCase {
         // Nothing from the details is on the screen yet.
         XCTAssertFalse(app.buttons["contract.category"].exists)
         XCTAssertFalse(app.switches["contract.kind"].exists)
+        // The amount says what it is and in which unit, with or without a value.
+        XCTAssertEqual(app.textFields["contract.amount"].label, "予定支払額（円）")
+        XCTAssertTrue(app.staticTexts["予定支払額"].exists)
         type("クイック配信", into: app.textFields["contract.name"])
         type("1490", into: app.textFields["contract.amount"])
         app.navigationBars.buttons["subscription.save"].tap()

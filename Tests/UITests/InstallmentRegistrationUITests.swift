@@ -35,10 +35,14 @@ final class InstallmentRegistrationUITests: XCTestCase {
 
     @MainActor private func type(_ text: String, into field: XCUIElement, replacing: Bool = false) {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
         if replacing {
+            // The number is right-aligned: a tap in the middle of the field puts the caret before it, and
+            // deleting there removes nothing. Tap the trailing edge so the caret goes after the text.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
             let current = (field.value as? String) ?? ""
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        } else {
+            field.tap()
         }
         field.typeText(text)
     }
