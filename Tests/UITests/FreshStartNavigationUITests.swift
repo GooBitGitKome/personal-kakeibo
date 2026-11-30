@@ -13,10 +13,10 @@ final class FreshStartNavigationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["これからの支払い"].exists)
         for _ in 0..<5 where !app.staticTexts["契約の期限"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["契約の期限"].exists)
-        XCTAssertFalse(app.buttons["契約・サブスクリプション・保険"].exists)
+        XCTAssertFalse(app.buttons["サブスク・分割払い・保険"].exists)
         app.tabBars.buttons["管理"].tap()
 
-        app.buttons["契約・サブスクリプション・保険"].tap()
+        app.buttons["サブスク・分割払い・保険"].tap()
         app.buttons["契約を追加"].tap()
         let contractName = app.textFields["サービス・契約名"]
         contractName.tap()
@@ -64,8 +64,8 @@ final class FreshStartNavigationUITests: XCTestCase {
         app.buttons["サブスクリプションを追加"].tap()
         XCTAssertTrue(app.navigationBars["契約を追加"].waitForExistence(timeout: 5))
         app.buttons["キャンセル"].tap()
-        XCTAssertTrue(app.tabBars.buttons["管理"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["管理"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["入力"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["入力"].isSelected)
         app.terminate()
 
         app.launch()
@@ -73,8 +73,8 @@ final class FreshStartNavigationUITests: XCTestCase {
         app.buttons["所有物を追加"].tap()
         XCTAssertTrue(app.navigationBars["所有物を追加"].waitForExistence(timeout: 5))
         app.buttons["キャンセル"].tap()
-        XCTAssertTrue(app.tabBars.buttons["管理"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["管理"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["入力"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["入力"].isSelected)
         app.terminate()
 
         app.launch()
@@ -87,7 +87,7 @@ final class FreshStartNavigationUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["設定"].exists)
         XCTAssertFalse(app.tabBars.buttons["リマインダー"].exists)
         XCTAssertFalse(app.navigationBars["管理"].buttons["設定"].exists)
-        for destination in ["口座・カード・振替", "支払予定", "契約・サブスクリプション・保険", "所有物・修理費", "リマインダー"] {
+        for destination in ["口座・カード・振替", "支払予定", "サブスク・分割払い・保険", "所有物・修理費", "リマインダー"] {
             app.buttons[destination].tap()
             if destination == "リマインダー" {
                 XCTAssertTrue(app.navigationBars["リマインダー"].waitForExistence(timeout: 5))

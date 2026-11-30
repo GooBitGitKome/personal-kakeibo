@@ -13,7 +13,7 @@ final class InstallmentRegistrationUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["管理"].waitForExistence(timeout: 10))
         app.tabBars.buttons["管理"].tap()
-        let contracts = app.buttons["契約・サブスクリプション・保険"]
+        let contracts = app.buttons["サブスク・分割払い・保険"]
         XCTAssertTrue(contracts.waitForExistence(timeout: 5))
         contracts.tap()
         let add = app.buttons["contracts.addInstallment"]

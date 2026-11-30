@@ -1,15 +1,44 @@
 import SwiftUI
 import PersonalKakeiboDomain
 
+/// The plus menu on the root screens (Home, Management). It opens the registration sheet in place.
+struct RegistrationMenu: View {
+    let model: KakeiboViewModel
+    var body: some View {
+        Menu {
+            Button("サブスクを追加") { model.registration = .subscription }
+                .accessibilityIdentifier("registration.menu.subscription")
+            Button("分割払いを登録") { model.registration = .installment }
+                .accessibilityIdentifier("registration.menu.installment")
+            Button("所有物を追加") { model.registration = .asset }
+                .accessibilityIdentifier("registration.menu.asset")
+        } label: {
+            Image(systemName: "plus")
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityLabel("登録")
+        .accessibilityIdentifier("registration.menu")
+    }
+}
+
 struct MenuView: View {
+    let model: KakeiboViewModel
     var body: some View {
         List {
+            Section("すぐ登録") {
+                Button("サブスクを追加") { model.registration = .subscription }
+                    .accessibilityIdentifier("registration.quick.subscription")
+                Button("分割払いを登録") { model.registration = .installment }
+                    .accessibilityIdentifier("registration.quick.installment")
+                Button("所有物を追加") { model.registration = .asset }
+                    .accessibilityIdentifier("registration.quick.asset")
+            }
             Section("家計を管理") {
                 NavigationLink("口座・カード・振替", value: ManagementDestination.accounts)
                 NavigationLink("支払予定", value: ManagementDestination.payments)
             }
             Section("生活コストを管理") {
-                NavigationLink("契約・サブスクリプション・保険", value: ManagementDestination.contracts)
+                NavigationLink("サブスク・分割払い・保険", value: ManagementDestination.contracts)
                 NavigationLink("所有物・修理費", value: ManagementDestination.assets)
             }
             Section("予定と通知") {
@@ -17,6 +46,7 @@ struct MenuView: View {
             }
         }
         .navigationTitle("管理")
+        .toolbar { ToolbarItem(placement: .primaryAction) { RegistrationMenu(model: model) } }
     }
 }
 

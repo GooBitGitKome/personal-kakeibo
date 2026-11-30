@@ -2,24 +2,30 @@ import SwiftUI
 import PersonalKakeiboDomain
 
 struct FinanceContractsView: View {
-    let model: KakeiboViewModel
+    @Bindable var model: KakeiboViewModel
     @State private var editing: FinanceContract?
     @State private var adding = false
     @State private var registeringInstallment = false
     @State private var detailing: FinanceContract?
     @State private var confirmingPayments: [ScheduledPayment]?
 
-    private var groups: [(id: UUID, name: String, contracts: [FinanceContract])] {
-        let grouped = Dictionary(grouping: model.finance.contracts, by: \.categoryId)
-        let known = model.categories.sorted {
-            ($0.sortOrder, $0.name, $0.id.uuidString) < ($1.sortOrder, $1.name, $1.id.uuidString)
-        }.compactMap { category -> (id: UUID, name: String, contracts: [FinanceContract])? in
-            guard let contracts = grouped[category.id] else { return nil }
-            return (category.id, category.name, contracts.sorted { $0.name < $1.name })
+    private var kindGroups: [(kind: ContractKind, contracts: [FinanceContract])] {
+        let visible = model.contractFilter.apply(to: model.finance.contracts)
+        return ContractKind.allCases.compactMap { kind in
+            let contracts = visible.filter { $0.kind == kind }.sorted { $0.name < $1.name }
+            return contracts.isEmpty ? nil : (kind, contracts)
         }
-        let knownIds = Set(model.categories.map(\.id))
-        let missing = grouped.keys.filter { !knownIds.contains($0) }.sorted { $0.uuidString < $1.uuidString }
-        return known + missing.map { ($0, "未分類", grouped[$0]!.sorted { $0.name < $1.name }) }
+    }
+
+    /// First line of an installment row: what is left and what is due next, or that the plan is over.
+    private func installmentSummary(_ contract: FinanceContract) -> String? {
+        guard let status = model.installmentStatus(for: contract) else { return nil }
+        if let next = model.pendingPayments.first(where: { $0.contractId == contract.id }) {
+            return "残り\(status.remainingCount)回・次回 "
+                + next.dueDate.formatted(date: .abbreviated, time: .omitted) + "・" + yen(next.expectedAmount)
+        }
+        let cancelled = model.finance.payments.contains { $0.contractId == contract.id && $0.status == .cancelled }
+        return cancelled ? "取消" : "完了"
     }
 
     private func monthlyTotal(_ contracts: [FinanceContract]) -> String {
@@ -29,6 +35,13 @@ struct FinanceContractsView: View {
 
     var body: some View {
         List {
+            Section {
+                Picker("種類", selection: $model.contractFilter) {
+                    ForEach(ContractFilter.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("contracts.filter")
+            }
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("契約の合計（月額換算）").font(.subheadline).foregroundStyle(.secondary)
@@ -53,8 +66,22 @@ struct FinanceContractsView: View {
             }
             if model.finance.contracts.isEmpty {
                 Section("契約") { Text("契約はまだありません。") }
+            } else if kindGroups.isEmpty {
+                Section {
+                    Text("該当する契約はありません。")
+                    switch model.contractFilter {
+                    case .subscription:
+                        Button("サブスクを追加") { model.registration = .subscription }
+                    case .installmentAndLoan:
+                        Button("分割払いを登録") { model.registration = .installment }
+                    case .insuranceAndOther:
+                        Button("契約を追加") { adding = true }
+                    case .all:
+                        EmptyView()
+                    }
+                }
             }
-            ForEach(groups, id: \.id) { group in
+            ForEach(kindGroups, id: \.kind) { group in
                 Section {
                     HStack {
                         Text("月額換算の小計").foregroundStyle(.secondary)
@@ -68,6 +95,9 @@ struct FinanceContractsView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(contract.name).font(.headline)
+                                if let summary = installmentSummary(contract) {
+                                    Text(summary).font(.subheadline)
+                                }
                                 Text(contract.kind.label + "・予定 " + yen(contract.expectedAmount)
                                      + "／\(contract.interval.count)\(contract.interval.unit.label)")
                                     .font(.caption).foregroundStyle(.secondary)
@@ -76,7 +106,7 @@ struct FinanceContractsView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 if let status = model.installmentStatus(for: contract) {
-                                    Text("残り\(status.remainingCount)回・残りの元本 " + yen(status.remainingPrincipal))
+                                    Text("残りの元本 " + yen(status.remainingPrincipal))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 if contract.status == .ended {
@@ -88,7 +118,7 @@ struct FinanceContractsView: View {
                         }
                     }
                 } header: {
-                    Text(group.name + "（\(group.contracts.count)件）")
+                    Text(group.kind.label + "（\(group.contracts.count)件）")
                 }
             }
             Section("管理") {

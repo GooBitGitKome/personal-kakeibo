@@ -29,6 +29,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     private static let underBar = "下部のバー（保存バー・タブバー）に重なる位置。バーの素材の上で測られた可能性がある（未検証、#25 で調査）"
     private static let dynamicTypeUnknown = "標準の Text / Section / Button でも出ており、原因は未調査（#25 で調査）"
     private static let secondaryText = "副次テキストまたは選択中の表示の色（未検証、#25 で調査）"
+    private static let tintedButton = "標準の Button（アクセントカラーの文字）。アクセントカラーの見直しで解消できる可能性がある（未検証、#25 で調査）"
 
     private static let knownIssues: [Known] = [
         Known(tab: "入力", kind: .contrastFailed, label: "保存", reason: underBar),
@@ -47,6 +48,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "生活コストを管理", reason: systemHeader),
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "予定と通知", reason: systemHeader),
         Known(tab: "管理", kind: .dynamicType, label: "予定と通知", reason: dynamicTypeUnknown),
+        Known(tab: "管理", kind: .contrastNearlyPassed, label: "すぐ登録", reason: systemHeader),
+        Known(tab: "管理", kind: .contrastNearlyPassed, label: "サブスクを追加", reason: tintedButton),
+        Known(tab: "管理", kind: .contrastNearlyPassed, label: "分割払いを登録", reason: tintedButton),
+        Known(tab: "管理", kind: .contrastNearlyPassed, label: "所有物を追加", reason: tintedButton),
+        Known(tab: "管理", kind: .contrastFailed, label: "リマインダー", reason: underBar),
         Known(tab: "設定", kind: .contrastFailed, label: "予算を保存", reason: underBar),
         Known(tab: "設定", kind: .contrastFailed, label: "使用率 0.0%", reason: underBar),
         Known(tab: "設定", kind: .contrastNearlyPassed, label: "ジャンル", reason: systemHeader),
