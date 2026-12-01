@@ -187,11 +187,11 @@ final class InstallmentRegistrationUITests: XCTestCase {
 
     @MainActor func testExpenseCategoryIsOnTheFirstScreenAndSelectable() {
         let app = openRegistration()
-        // On the first screen with the details still folded.
+        // On the first screen with the details still folded: the asset switch, which lives in the details, is not there.
         let category = control("installment.category", in: app)
         XCTAssertTrue(category.waitForExistence(timeout: 5))
         XCTAssertTrue(category.isHittable)
-        XCTAssertEqual(app.buttons["installment.detailsToggle"].value as? String ?? "閉じています", "閉じています")
+        XCTAssertFalse(app.switches["installment.registerAsset"].exists)
 
         chooseCategory("交通費", in: app)
         let deadline = Date().addingTimeInterval(5)
