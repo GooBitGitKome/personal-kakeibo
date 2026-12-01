@@ -82,6 +82,7 @@ jobs:
             classes: >-
               -only-testing:PersonalKakeiboUITests/SubscriptionQuickUITests
               -only-testing:PersonalKakeiboUITests/HomeCommitmentUITests
+              -only-testing:PersonalKakeiboUITests/HistoryPaymentsUITests
     steps:
       - uses: actions/checkout@v4
 
