@@ -101,7 +101,8 @@ final class RecordedPaymentUITests: XCTestCase {
         let revert = app.buttons["未確定に戻す"]
         if !revert.waitForExistence(timeout: 3) {
             let delete = app.buttons["削除"]
-            XCTAssertTrue(delete.waitForExistence(timeout: 5))
+            if !delete.waitForExistence(timeout: 5) { print("SWIPE-DEBUG \(app.debugDescription)") }
+            XCTAssertTrue(delete.exists)
             delete.tap()
         }
         XCTAssertTrue(revert.waitForExistence(timeout: 5))
