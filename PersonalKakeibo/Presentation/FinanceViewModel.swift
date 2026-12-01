@@ -67,6 +67,26 @@ extension KakeiboViewModel {
     func skipPayment(_ payment: ScheduledPayment) throws {
         try FinanceUseCases(repository: store).skipPayment(payment); refresh()
     }
+    /// How a transaction is tied to a payment or a refund; the history greys out only the locked ones.
+    func recordLink(of transaction: PersonalKakeiboDomain.Transaction) -> RecordLink {
+        FinanceRules.recordLink(of: transaction.id, payments: finance.payments,
+                                contracts: finance.contracts, refunds: finance.refunds)
+    }
+    func correctRecordedPayment(_ payment: ScheduledPayment, date: Date, amount: Int64,
+                                categoryId: UUID, memo: String) throws {
+        try FinanceUseCases(repository: store).correctRecordedPayment(
+            paymentId: payment.id, date: date, amount: amount, categoryId: categoryId, memo: memo)
+        refresh()
+    }
+    func revertRecordedPayment(_ payment: ScheduledPayment, to status: ScheduledPaymentStatus) throws {
+        try FinanceUseCases(repository: store).revertRecordedPayment(paymentId: payment.id, to: status)
+        refresh()
+    }
+    /// Opens the scheduled payments in the management tab, where recorded payments are changed.
+    func openPaymentsInManagement() {
+        managementPath = [.payments]
+        selectedTab = 3
+    }
     func recordPayment(_ payment: ScheduledPayment, amount: Int64, categoryId: UUID,
                        date: Date, accountId: UUID?, principal: Int64?, memo: String) throws {
         try FinanceUseCases(repository: store).recordPayment(payment, amount: amount,

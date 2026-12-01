@@ -2,11 +2,11 @@ import Foundation
 import PersonalKakeiboDomain
 
 @MainActor public struct FinanceUseCases {
-    private let repository: any BackupRepository
+    let repository: any BackupRepository
 
     public init(repository: any BackupRepository) { self.repository = repository }
 
-    private func apply(_ change: (inout BackupSnapshot) throws -> Void) throws {
+    func apply(_ change: (inout BackupSnapshot) throws -> Void) throws {
         let original = try repository.snapshot()
         var next = original
         try change(&next)
@@ -32,7 +32,12 @@ import PersonalKakeiboDomain
     }
 
     public func saveContract(_ input: FinanceContract, effectiveFrom: Date = Date()) throws {
-        try apply { snapshot in
+        try apply { snapshot in try Self.saveContract(input, effectiveFrom: effectiveFrom, in: &snapshot) }
+    }
+
+    /// The body of `saveContract`, for a larger change that has to stay one save.
+    static func saveContract(_ input: FinanceContract, effectiveFrom: Date, in snapshot: inout BackupSnapshot) throws {
+        do {
             var contract = input
             let previous = snapshot.finance.contracts.first(where: { $0.id == input.id })
             if previous?.totalPayment != nil || input.totalPayment != nil {
@@ -121,7 +126,7 @@ import PersonalKakeiboDomain
         }
     }
 
-    private static func postingAmount(_ amount: Int64, for account: FinanceAccount) throws -> Int64 {
+    static func postingAmount(_ amount: Int64, for account: FinanceAccount) throws -> Int64 {
         guard account.kind != .loan else { throw FinanceError.invalid }
         return account.kind == .creditCard ? amount : -amount
     }
@@ -247,12 +252,26 @@ import PersonalKakeiboDomain
         try apply { snapshot in
             guard let index = snapshot.transactions.firstIndex(where: { $0.id == transaction.id })
             else { throw FinanceError.missing }
-            guard !snapshot.finance.payments.contains(where: { $0.transactionId == transaction.id })
-            else { throw FinanceError.invalid }
+            // Only the records registered together with others are locked: the interest of an installment or
+            // loan payment (its settlement is recorded with it) and a refunded transaction.
+            let link = FinanceRules.recordLink(of: transaction.id, payments: snapshot.finance.payments,
+                contracts: snapshot.finance.contracts, refunds: snapshot.finance.refunds)
+            switch link {
+            case .settlementPayment: throw FinanceError.linkedToPayment
+            case .refunded: throw FinanceError.refunded
+            case .none, .simplePayment: break
+            }
             try AmountValidator.validate(transaction,
                 category: snapshot.categories.first { $0.id == transaction.categoryId },
                 previous: snapshot.transactions[index])
             snapshot.transactions[index] = transaction
+            // A subscription payment keeps its actual amount in step with its transaction. The contract and the
+            // payments that follow stay as they are: this adjusts one record.
+            if case .simplePayment(let payment, _) = link,
+               let paymentIndex = snapshot.finance.payments.firstIndex(where: { $0.id == payment.id }) {
+                snapshot.finance.payments[paymentIndex].actualAmount = transaction.amount
+                snapshot.finance.payments[paymentIndex].updatedAt = Date()
+            }
             snapshot.finance.postings.removeAll { $0.eventId == transaction.id && $0.kind == .transaction }
             if let accountId {
                 guard let account = snapshot.finance.accounts.first(where: { $0.id == accountId && !$0.isArchived })

@@ -245,6 +245,7 @@ struct HistoryView: View {
     @State private var editing: PersonalKakeiboDomain.Transaction?
     @State private var deleting: PersonalKakeiboDomain.Transaction?
     @State private var refunding: PersonalKakeiboDomain.Transaction?
+    @State private var reverting: PersonalKakeiboDomain.Transaction?
     var rows: [PersonalKakeiboDomain.Transaction] { model.monthly.filter { (filter == nil || $0.categoryId == filter) && (!savingsOnly || $0.isSavingsEligible) } }
     var body: some View {
         List {
@@ -273,7 +274,19 @@ struct HistoryView: View {
                         if !entry.memo.isEmpty { Text(entry.memo).foregroundStyle(.secondary) }
                     }
                 }.swipeActions {
-                    Button("削除", role: .destructive) { deleting = entry }
+                    // Only the records registered together with others are held back: the interest of an
+                    // installment or loan payment is changed from the management screen, and a refunded
+                    // transaction stays. A subscription payment is taken back through a choice of what it becomes.
+                    switch model.recordLink(of: entry) {
+                    case .none:
+                        Button("削除", role: .destructive) { deleting = entry }
+                    case .simplePayment:
+                        Button("削除", role: .destructive) { reverting = entry }
+                    case .settlementPayment:
+                        Button("管理で変更") { model.openPaymentsInManagement() }
+                    case .refunded:
+                        EmptyView()
+                    }
                     if entry.type == .expense { Button("返金") { refunding = entry } }
                 }
             }
@@ -291,6 +304,19 @@ struct HistoryView: View {
                 Button("削除", role: .destructive) { if let entry = deleting { model.delete(entry.id) }; deleting = nil }
                 Button("キャンセル", role: .cancel) { deleting = nil }
             } message: { if let entry = deleting { Text(yen(entry.amount) + "・" + (model.categories.first { $0.id == entry.categoryId }?.name ?? "")) } }
+            .confirmationDialog("支払いの記録を取り消しますか？", isPresented: Binding(get: { reverting != nil }, set: { if !$0 { reverting = nil } }), titleVisibility: .visible) {
+                Button("未確定に戻す") { revert(to: .pending) }
+                Button("スキップにする", role: .destructive) { revert(to: .skipped) }
+                Button("キャンセル", role: .cancel) { reverting = nil }
+            } message: {
+                Text("「未確定に戻す」は、支払予定に戻します。自動記録の契約では、次の起動で再び記録されます。「スキップにする」は、この回を払わなかったものとして残し、取り消せません。")
+            }
+    }
+    private func revert(to status: ScheduledPaymentStatus) {
+        guard let entry = reverting else { return }
+        reverting = nil
+        guard case .simplePayment(let payment, _) = model.recordLink(of: entry) else { return }
+        model.perform { try model.revertRecordedPayment(payment, to: status) }
     }
 }
 private struct RefundEditorView: View {
@@ -348,22 +374,46 @@ struct EditTransactionView: View {
         _date = State(initialValue: entry.occurredAt); _memo = State(initialValue: entry.memo)
         _isSavingsEligible = State(initialValue: entry.isSavingsEligible)
     }
+    private var link: RecordLink { model.recordLink(of: entry) }
+    private var locked: Bool { link.isLocked }
+    private var lockedReason: String? {
+        switch link {
+        case .settlementPayment:
+            "分割払い・ローンの支払いの記録のため、ここでは変更できません。管理の「支払予定」で日付を変更できます。金額を変えるには、残りの条件の変更または繰上返済を使ってください。"
+        case .refunded:
+            "返金の記録があるため、変更できません。"
+        case .none, .simplePayment:
+            nil
+        }
+    }
     var body: some View {
         NavigationStack {
             Form {
                 Text(entry.type == .expense ? "支出" : "収入")
-                TextField("金額", text: $amount).keyboardType(.numberPad)
-                CategoryButtons(categories: model.categories.filter { $0.type == entry.type && (!$0.isArchived || $0.id == entry.categoryId) }.sorted { $0.sortOrder < $1.sortOrder }, selection: Binding(get: { Optional(category) }, set: { if let id = $0 { category = id } }))
-                RecordedDatePicker(date: $date, transactions: model.transactions)
-                TextField("メモ", text: $memo, axis: .vertical)
-                Toggle("節約可能", isOn: $isSavingsEligible)
+                if let reason = lockedReason {
+                    Section {
+                        Text(reason).accessibilityIdentifier("edit.lockedReason")
+                        if case .settlementPayment = link {
+                            Button("管理の「支払予定」を開く") { dismiss(); model.openPaymentsInManagement() }
+                                .accessibilityIdentifier("edit.openPayments")
+                        }
+                    }
+                }
+                TextField("金額", text: $amount).keyboardType(.numberPad).disabled(locked)
+                    .accessibilityIdentifier("edit.amount")
+                CategoryButtons(categories: model.categories.filter { $0.type == entry.type && (!$0.isArchived || $0.id == entry.categoryId) }.sorted { $0.sortOrder < $1.sortOrder }, selection: Binding(get: { Optional(category) }, set: { if let id = $0 { category = id } })).disabled(locked)
+                RecordedDatePicker(date: $date, transactions: model.transactions).disabled(locked)
+                TextField("メモ", text: $memo, axis: .vertical).disabled(locked)
+                    .accessibilityIdentifier("edit.memo")
+                Toggle("節約可能", isOn: $isSavingsEligible).disabled(locked)
+                    .accessibilityIdentifier("edit.savings")
                 if let error { Text(error).foregroundStyle(.red) }
             }.dismissKeyboardOnSwipe().navigationTitle("取引を編集").toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("保存") {
                     do { try model.update(entry, amount: amount, category: category, date: date, memo: memo, isSavingsEligible: isSavingsEligible); dismiss() }
                     catch { self.error = error.localizedDescription }
-                } }
+                }.disabled(locked).accessibilityIdentifier("edit.save") }
             }
         }
     }

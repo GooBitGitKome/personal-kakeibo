@@ -45,4 +45,8 @@ public struct BackupSnapshot: Equatable, Sendable {
     func snapshot() throws -> BackupSnapshot
     /// Apply a fully validated snapshot in one local save, preserving prior data on failure.
     func apply(_ snapshot: BackupSnapshot, expecting current: BackupSnapshot) throws
+    /// Takes back a recorded payment of a contract that is not an installment plan or a loan: removes its
+    /// transaction and account posting and puts the payment back to `status` (`.pending` or `.skipped`), in one
+    /// local save. `apply` cannot do it, because it never lets a transaction disappear.
+    func revertRecordedPayment(id paymentId: UUID, to status: ScheduledPaymentStatus) throws
 }

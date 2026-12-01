@@ -145,9 +145,11 @@ import PersonalKakeiboDomain
             let financeRows = try context.fetch(FetchDescriptor<StoredFinanceState>())
             guard financeRows.count <= 1 else { throw KakeiboError.duplicateID }
             var finance = try financeRows.first?.value() ?? FinanceState()
-            guard !finance.refunds.contains(where: { $0.originalTransactionId == id }),
-                  !finance.payments.contains(where: { $0.transactionId == id })
-            else { throw StoreError.conflict }
+            // The history keeps these two apart from an ordinary delete: a refunded transaction stays, and the
+            // transaction of a recorded payment is taken back with `revertRecordedPayment`, which also puts the
+            // payment back. Say which one it is rather than a general conflict.
+            if finance.refunds.contains(where: { $0.originalTransactionId == id }) { throw FinanceError.refunded }
+            if finance.payments.contains(where: { $0.transactionId == id }) { throw FinanceError.linkedToPayment }
             finance.postings.removeAll { $0.eventId == id && ($0.kind == .transaction || $0.kind == .refund) }
             for index in finance.assets.indices {
                 if finance.assets[index].purchaseTransactionId == id { finance.assets[index].purchaseTransactionId = nil }
@@ -159,6 +161,42 @@ import PersonalKakeiboDomain
             try commit {
                 rows.forEach(context.delete); flags.forEach(context.delete)
                 if let row = financeRows.first { row.payload = try JSONEncoder().encode(finance) }
+            }
+        }
+    }
+    func revertRecordedPayment(id paymentId: UUID, to status: ScheduledPaymentStatus) throws {
+        return try access {
+            guard status == .pending || status == .skipped else { throw FinanceError.invalid }
+            let financeRows = try context.fetch(FetchDescriptor<StoredFinanceState>())
+            guard financeRows.count == 1, let financeRow = financeRows.first else { throw FinanceError.missing }
+            var finance = try financeRow.value()
+            guard let index = finance.payments.firstIndex(where: { $0.id == paymentId }),
+                  finance.payments[index].status == .recorded,
+                  let id = finance.payments[index].transactionId,
+                  finance.payments[index].settlementEventId == nil
+            else { throw FinanceError.changed }
+            guard let contract = finance.contracts.first(where: { $0.id == finance.payments[index].contractId }),
+                  !FinanceRules.isSettlementContract(contract)
+            else { throw FinanceError.invalid }
+            guard !finance.refunds.contains(where: { $0.originalTransactionId == id }) else { throw FinanceError.refunded }
+            let rows = try context.fetch(FetchDescriptor<StoredTransaction>()).filter { $0.id == id }
+            guard rows.count <= 1 else { throw KakeiboError.duplicateID }
+            let flags = try context.fetch(FetchDescriptor<StoredSavingsFlag>()).filter { $0.transactionId == id }
+            finance.payments[index].status = status
+            finance.payments[index].actualAmount = nil
+            finance.payments[index].transactionId = nil
+            finance.payments[index].updatedAt = Date()
+            finance.postings.removeAll { $0.eventId == id && $0.kind == .transaction }
+            for assetIndex in finance.assets.indices {
+                if finance.assets[assetIndex].purchaseTransactionId == id { finance.assets[assetIndex].purchaseTransactionId = nil }
+                if finance.assets[assetIndex].saleTransactionId == id { finance.assets[assetIndex].saleTransactionId = nil }
+            }
+            for repairIndex in finance.repairs.indices where finance.repairs[repairIndex].transactionId == id {
+                finance.repairs[repairIndex].transactionId = nil
+            }
+            try commit {
+                rows.forEach(context.delete); flags.forEach(context.delete)
+                financeRow.payload = try JSONEncoder().encode(finance)
             }
         }
     }
