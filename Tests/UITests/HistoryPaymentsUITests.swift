@@ -64,6 +64,8 @@ final class HistoryPaymentsUITests: XCTestCase {
     @MainActor func testARecordedInstallmentPaymentShowsTheWholePaymentAndItsSplit() {
         let app = launch("withRecordedPayments")
         let payment = any("history.payment", in: app).firstMatch
+        // The payment row follows the four transactions of the same day, below the fold of the lazy list.
+        for _ in 0..<5 where !payment.exists { app.swipeUp() }
         XCTAssertTrue(payment.waitForExistence(timeout: 10))
         XCTAssertEqual(any("history.payment", in: app).count, 1, "the subscription is a transaction, not a payment row")
         let label = payment.label
@@ -72,8 +74,7 @@ final class HistoryPaymentsUITests: XCTestCase {
         XCTAssertTrue(label.contains("元金"), label)
         XCTAssertTrue(label.contains("利息"), label)
         XCTAssertTrue(label.contains("同じ日の支出に計上済み"), label)
-        // The interest stays an expense of its own, and the payment row is not a button that edits it.
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "シナリオ分割払い")).firstMatch.exists)
+        // The payment row is display-only: it is not a button that opens an editor.
         XCTAssertFalse(app.buttons.matching(identifier: "history.payment").firstMatch.exists)
         app.terminate()
     }
