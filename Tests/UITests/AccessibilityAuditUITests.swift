@@ -127,13 +127,21 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10), tab)
         button.tap()
         let baseline = Baseline(tab: tab)
+        var count = 0
         try app.performAccessibilityAudit { issue in
             let known = self.isKnown(issue, tab: tab, baseline: baseline)
+            // A screenshot at the moment of the finding: the contrast of the flagged frame can be measured from
+            // it afterwards (the frame in the log is in points; the screenshot is in pixels).
+            count += 1
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "\(tab)-\(count)"
+            shot.lifetime = .keepAlways
+            self.add(shot)
             // The log is the only place the details show up in CI, so every finding is logged, known or not.
             // The details (measured contrast, sizes) are what tells a real problem from an artifact (#25).
             let element = issue.element
             let frame = element.map { "\($0.frame)" } ?? "nil"
-            print("AUDIT[\(tab)] \(known ? "known" : "NEW") type=\(issue.auditType.rawValue) "
+            print("AUDIT[\(tab)] shot=\(shot.name ?? "") \(known ? "known" : "NEW") type=\(issue.auditType.rawValue) "
                   + "\(issue.compactDescription) | \(issue.detailedDescription) | "
                   + "label=\(element?.label ?? "nil") elementType=\(element?.elementType.rawValue ?? 0) frame=\(frame)")
             return known
