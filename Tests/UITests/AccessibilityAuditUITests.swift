@@ -129,11 +129,13 @@ final class AccessibilityAuditUITests: XCTestCase {
         let baseline = Baseline(tab: tab)
         try app.performAccessibilityAudit { issue in
             let known = self.isKnown(issue, tab: tab, baseline: baseline)
-            if !known {
-                // The log is the only place the details show up in CI; keep it for every new issue.
-                print("AUDIT[\(tab)] type=\(issue.auditType.rawValue) \(issue.compactDescription) | "
-                      + "\(issue.detailedDescription) | element=\(issue.element?.debugDescription ?? "nil")")
-            }
+            // The log is the only place the details show up in CI, so every finding is logged, known or not.
+            // The details (measured contrast, sizes) are what tells a real problem from an artifact (#25).
+            let element = issue.element
+            let frame = element.map { "\($0.frame)" } ?? "nil"
+            print("AUDIT[\(tab)] \(known ? "known" : "NEW") type=\(issue.auditType.rawValue) "
+                  + "\(issue.compactDescription) | \(issue.detailedDescription) | "
+                  + "label=\(element?.label ?? "nil") elementType=\(element?.elementType.rawValue ?? 0) frame=\(frame)")
             return known
         }
         app.terminate()
