@@ -216,9 +216,19 @@ final class InstallmentRegistrationUITests: XCTestCase {
         reveal(details, in: app)
         details.tap()
         let assetSwitch = app.switches["installment.registerAsset"]
-        reveal(assetSwitch, in: app)
-        // A tap in the middle of the row misses the switch; tap its trailing edge.
-        assetSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        // The number pad is still up from the amount; put it away so it cannot cover the switch.
+        app.navigationBars["分割払いを登録"].tap()
+        // A tap in the middle of the row misses the switch, and on some simulators the trailing edge does too.
+        // Tap until the switch reports on, first the trailing edge, then the switch itself.
+        for attempt in 0..<3 where (assetSwitch.value as? String) != "1" {
+            reveal(assetSwitch, in: app)
+            if attempt == 0 {
+                assetSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            } else {
+                assetSwitch.switches.firstMatch.exists ? assetSwitch.switches.firstMatch.tap() : assetSwitch.tap()
+            }
+        }
+        XCTAssertEqual(assetSwitch.value as? String, "1", "the asset switch did not turn on")
 
         let years = app.textFields["installment.usefulYears"]
         let months = app.textFields["installment.usefulMonths"]
