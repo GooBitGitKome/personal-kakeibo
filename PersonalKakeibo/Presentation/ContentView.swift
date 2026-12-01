@@ -473,7 +473,7 @@ struct EditTransactionView: View {
     private var lockedReason: String? {
         switch link {
         case .settlementPayment:
-            "分割払い・ローンの支払いの記録のため、ここでは変更できません。管理の「支払予定」で日付を変更できます。金額を変えるには、残りの条件の変更または繰上返済を使ってください。"
+            "分割払い・ローンの支払いの記録のため、ここでは変更できません。管理の「支払予定」で、日付の変更と、誤って確認した記録の取り消しができます。金額を変えるには、残りの条件の変更または繰上返済を使ってください。"
         case .refunded:
             "返金の記録があるため、変更できません。"
         case .none, .simplePayment:

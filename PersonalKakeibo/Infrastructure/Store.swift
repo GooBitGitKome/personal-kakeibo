@@ -166,34 +166,54 @@ import PersonalKakeiboDomain
     }
     func revertRecordedPayment(id paymentId: UUID, to status: ScheduledPaymentStatus) throws {
         return try access {
-            guard status == .pending || status == .skipped else { throw FinanceError.invalid }
             let financeRows = try context.fetch(FetchDescriptor<StoredFinanceState>())
             guard financeRows.count == 1, let financeRow = financeRows.first else { throw FinanceError.missing }
             var finance = try financeRow.value()
-            guard let index = finance.payments.firstIndex(where: { $0.id == paymentId }),
-                  finance.payments[index].status == .recorded,
-                  let id = finance.payments[index].transactionId,
-                  finance.payments[index].settlementEventId == nil
-            else { throw FinanceError.changed }
-            guard let contract = finance.contracts.first(where: { $0.id == finance.payments[index].contractId }),
-                  !FinanceRules.isSettlementContract(contract)
-            else { throw FinanceError.invalid }
-            guard !finance.refunds.contains(where: { $0.originalTransactionId == id }) else { throw FinanceError.refunded }
-            let rows = try context.fetch(FetchDescriptor<StoredTransaction>()).filter { $0.id == id }
-            guard rows.count <= 1 else { throw KakeiboError.duplicateID }
-            let flags = try context.fetch(FetchDescriptor<StoredSavingsFlag>()).filter { $0.transactionId == id }
+            guard let index = finance.payments.firstIndex(where: { $0.id == paymentId }) else { throw FinanceError.changed }
+            let payment = finance.payments[index]
+            if let refusal = FinanceRules.revertRefusal(of: payment, to: status, in: finance) { throw refusal }
+            guard let contractIndex = finance.contracts.firstIndex(where: { $0.id == payment.contractId })
+            else { throw FinanceError.missing }
+
+            // An installment or loan payment is a settlement (cash out, principal down) plus, when there was
+            // interest, an interest transaction. Every record of the payment goes, so the accounts are as before.
+            if let eventId = payment.settlementEventId {
+                let before = finance.postings.count
+                finance.postings.removeAll { $0.eventId == eventId && $0.kind == .loanSettlement }
+                guard finance.postings.count < before else { throw FinanceError.missing }
+                finance.payments[index].principalAmount = nil
+                finance.payments[index].interestAmount = nil
+                finance.payments[index].settlementEventId = nil
+                // The last payment of a plan ends it; taking it back opens the plan again.
+                if finance.contracts[contractIndex].totalPayment != nil,
+                   finance.contracts[contractIndex].status == .ended {
+                    finance.contracts[contractIndex].status = .active
+                    finance.contracts[contractIndex].updatedAt = Date()
+                }
+            } else if payment.transactionId == nil {
+                throw FinanceError.invalid
+            }
+            var rows: [StoredTransaction] = []
+            var flags: [StoredSavingsFlag] = []
+            if let id = payment.transactionId {
+                rows = try context.fetch(FetchDescriptor<StoredTransaction>()).filter { $0.id == id }
+                guard rows.count <= 1 else { throw KakeiboError.duplicateID }
+                flags = try context.fetch(FetchDescriptor<StoredSavingsFlag>()).filter { $0.transactionId == id }
+                finance.postings.removeAll { $0.eventId == id && $0.kind == .transaction }
+                for assetIndex in finance.assets.indices {
+                    if finance.assets[assetIndex].purchaseTransactionId == id { finance.assets[assetIndex].purchaseTransactionId = nil }
+                    if finance.assets[assetIndex].saleTransactionId == id { finance.assets[assetIndex].saleTransactionId = nil }
+                }
+                for repairIndex in finance.repairs.indices where finance.repairs[repairIndex].transactionId == id {
+                    finance.repairs[repairIndex].transactionId = nil
+                }
+            }
             finance.payments[index].status = status
             finance.payments[index].actualAmount = nil
             finance.payments[index].transactionId = nil
             finance.payments[index].updatedAt = Date()
-            finance.postings.removeAll { $0.eventId == id && $0.kind == .transaction }
-            for assetIndex in finance.assets.indices {
-                if finance.assets[assetIndex].purchaseTransactionId == id { finance.assets[assetIndex].purchaseTransactionId = nil }
-                if finance.assets[assetIndex].saleTransactionId == id { finance.assets[assetIndex].saleTransactionId = nil }
-            }
-            for repairIndex in finance.repairs.indices where finance.repairs[repairIndex].transactionId == id {
-                finance.repairs[repairIndex].transactionId = nil
-            }
+            let remaining = try allTransactions().filter { $0.id != payment.transactionId }
+            try FinanceRules.validate(finance, categories: try allCategories(), transactions: remaining)
             try commit {
                 rows.forEach(context.delete); flags.forEach(context.delete)
                 financeRow.payload = try JSONEncoder().encode(finance)

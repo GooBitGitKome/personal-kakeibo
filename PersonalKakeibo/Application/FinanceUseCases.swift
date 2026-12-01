@@ -54,7 +54,11 @@ import PersonalKakeiboDomain
                     old.firstDueDate != input.firstDueDate || old.startDate != input.startDate
                 if scheduleChanged {
                     contract.seriesId = UUID()
-                    contract.generationStart = effectiveFrom
+                    // The new series must not bill a period an earlier payment already settled or skipped:
+                    // moving the billing day from the 10th to the 15th after the 10th was recorded would
+                    // otherwise add a second payment (and a second record) in the same month.
+                    contract.generationStart = max(effectiveFrom,
+                        try Self.periodAfterLastProcessed(of: old, in: snapshot.finance) ?? effectiveFrom)
                     for index in snapshot.finance.payments.indices
                     where snapshot.finance.payments[index].contractId == input.id &&
                           snapshot.finance.payments[index].status == .pending &&
@@ -83,6 +87,21 @@ import PersonalKakeiboDomain
                 let horizon = Month(date: effectiveFrom).shifted(13).start
                 snapshot.finance = try FinanceRules.generatePayments(snapshot.finance, through: horizon)
             }
+        }
+    }
+
+    /// Where the period after the contract's latest recorded or skipped payment starts: for monthly and yearly
+    /// billing the first day of the month of the next due date, for daily and weekly billing the next due date.
+    /// Nil when nothing has been processed.
+    static func periodAfterLastProcessed(of contract: FinanceContract, in finance: FinanceState) throws -> Date? {
+        guard let last = finance.payments
+            .filter({ $0.contractId == contract.id && ($0.status == .recorded || $0.status == .skipped) })
+            .max(by: { $0.dueDate < $1.dueDate })
+        else { return nil }
+        let next = try contract.interval.date(from: last.dueDate, index: 1)
+        switch contract.interval.unit {
+        case .month, .year: return Month(date: next).start
+        case .day, .week: return Month.calendar.startOfDay(for: next)
         }
     }
 

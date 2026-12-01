@@ -153,13 +153,22 @@ final class RecordedPaymentUITests: XCTestCase {
         app.terminate()
     }
 
-    @MainActor func testAnInstallmentPaymentCannotChangeItsAmountOrBeTakenBack() {
+    @MainActor func testAnInstallmentPaymentKeepsItsAmountButCanBeTakenBackToPending() {
         let app = launch()
         openRecordedPayment("シナリオ分割払い", in: app)
         XCTAssertTrue(app.staticTexts["correction.amountNote"].exists)
         XCTAssertFalse(app.textFields["correction.amount"].exists)
-        XCTAssertFalse(app.buttons["correction.revert"].exists)
         XCTAssertTrue(app.buttons["correction.save"].isEnabled)
+        let revert = app.buttons["correction.revert"]
+        for _ in 0..<4 where !(revert.exists && revert.isHittable) { app.swipeUp() }
+        XCTAssertTrue(revert.exists)
+        revert.tap()
+        // A plan only goes back to pending: skipping would leave principal unpaid.
+        XCTAssertTrue(app.buttons["未確定に戻す"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["スキップにする"].exists)
+        app.buttons["未確定に戻す"].tap()
+        XCTAssertTrue(app.navigationBars["支払予定"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["payment.recorded.シナリオ分割払い"].exists)
         app.terminate()
     }
 }
