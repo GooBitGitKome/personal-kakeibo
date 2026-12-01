@@ -224,7 +224,10 @@ final class InstallmentRegistrationUITests: XCTestCase {
         let months = app.textFields["installment.usefulMonths"]
         let residual = app.textFields["installment.residual"]
         let kind = app.textFields["installment.assetKind"]
-        reveal(years, in: app)
+        // With the number pad up the new rows can sit under it; they exist, and typing into one scrolls it into view.
+        XCTAssertTrue(years.waitForExistence(timeout: 10))
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        XCTAssertTrue(kind.waitForExistence(timeout: 5))
         XCTAssertEqual(years.value as? String, "3")
         XCTAssertEqual(months.value as? String, "0")
         // The kind follows the selected expense category until it is typed over.
