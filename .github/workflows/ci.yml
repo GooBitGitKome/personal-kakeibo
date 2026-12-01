@@ -73,6 +73,7 @@ jobs:
             classes: >-
               -only-testing:PersonalKakeiboUITests/AccessibilityAuditUITests
               -only-testing:PersonalKakeiboUITests/FreshStartNavigationUITests
+              -only-testing:PersonalKakeiboUITests/RecordedPaymentUITests
           - name: installment-and-entry
             classes: >-
               -only-testing:PersonalKakeiboUITests/InstallmentRegistrationUITests

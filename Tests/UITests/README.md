@@ -4,7 +4,7 @@
 
 | 方法 | 使うストア | 用途 |
 |---|---|---|
-| `-uiTestScenario <empty / accountsOnly / withContracts>` | メモリ上のストアと専用の設定領域。起動のたびに初期状態に戻る | CI と手元で実行する通常の UI テスト |
+| `-uiTestScenario <empty / accountsOnly / withContracts / withRecordedPayments>` | メモリ上のストアと専用の設定領域。起動のたびに初期状態に戻る | CI と手元で実行する通常の UI テスト |
 | 引数なし（`-hasCompletedWelcome` のみ） | 実際の永続ストアと App Group | 共有ストアやホーム画面を使うテスト、再起動後の保持の確認 |
 
 シナリオの内容は `PersonalKakeibo/Infrastructure/UITestScenario.swift` を参照します。

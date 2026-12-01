@@ -3,6 +3,10 @@ import LifeCostIntegration
 
 public enum FinanceError: Error, Equatable, LocalizedError {
     case invalid, duplicate, missing, changed, overflow
+    /// The transaction is the interest of an installment or loan payment: its settlement records go with it.
+    case linkedToPayment
+    /// A refund refers to the transaction.
+    case refunded
 
     public var errorDescription: String? {
         switch self {
@@ -11,6 +15,8 @@ public enum FinanceError: Error, Equatable, LocalizedError {
         case .missing: "関連するデータが見つかりません。"
         case .changed: "データが変更されました。再読み込みしてください。"
         case .overflow: "金額が計算できる範囲を超えています。"
+        case .linkedToPayment: "この取引は、分割払い・ローンの支払いの記録です。管理の「支払予定」から変更してください。"
+        case .refunded: "返金の記録があるため、変更・削除できません。"
         }
     }
 }
