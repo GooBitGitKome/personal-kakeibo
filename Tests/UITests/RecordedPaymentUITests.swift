@@ -17,9 +17,11 @@ final class RecordedPaymentUITests: XCTestCase {
         return app
     }
 
-    /// A history row is one button whose label joins its texts; the memo identifies it.
+    /// A transaction row of the history is one button whose label starts with 支出/収入 and joins its texts; the memo
+    /// identifies it. Scheduled-payment rows carry the contract name too, so they are left out on purpose.
     @MainActor private func row(_ memo: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", memo)).firstMatch
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND (label BEGINSWITH '支出' OR label BEGINSWITH '収入')",
+                                         memo)).firstMatch
     }
 
     /// Scrolls until the row is fully above the tab bar: a swipe on a row half under the bar lands on the bar.
