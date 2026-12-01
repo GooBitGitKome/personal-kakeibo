@@ -22,6 +22,15 @@ final class RecordedPaymentUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", memo)).firstMatch
     }
 
+    /// Scrolls until the row is fully above the tab bar: a swipe on a row half under the bar lands on the bar.
+    @MainActor private func clearOfTabBar(_ element: XCUIElement, in app: XCUIApplication) {
+        let bar = app.tabBars.firstMatch
+        for _ in 0..<4 where element.frame.maxY > bar.frame.minY {
+            app.swipeUp()
+        }
+        XCTAssertLessThanOrEqual(element.frame.maxY, bar.frame.minY, "row is still under the tab bar")
+    }
+
     @MainActor private func openEditor(of memo: String, in app: XCUIApplication) {
         let target = row(memo, in: app)
         XCTAssertTrue(target.waitForExistence(timeout: 10), memo)
@@ -85,6 +94,7 @@ final class RecordedPaymentUITests: XCTestCase {
         let app = launch()
         let target = row("シナリオ分割払い", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: 10))
+        clearOfTabBar(target, in: app)
         target.swipeLeft()
         XCTAssertTrue(app.buttons["管理で変更"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["削除"].exists)
@@ -95,14 +105,14 @@ final class RecordedPaymentUITests: XCTestCase {
         let app = launch()
         let target = row("シナリオ配信サービス", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: 10))
+        clearOfTabBar(target, in: app)
         target.swipeLeft()
         // A full swipe runs the first action at once; a short one only shows the buttons. Either way the
         // question about what the payment becomes comes up.
         let revert = app.buttons["未確定に戻す"]
         if !revert.waitForExistence(timeout: 3) {
             let delete = app.buttons["削除"]
-            if !delete.waitForExistence(timeout: 5) { print("SWIPE-DEBUG \(app.debugDescription)") }
-            XCTAssertTrue(delete.exists)
+            XCTAssertTrue(delete.waitForExistence(timeout: 5))
             delete.tap()
         }
         XCTAssertTrue(revert.waitForExistence(timeout: 5))
