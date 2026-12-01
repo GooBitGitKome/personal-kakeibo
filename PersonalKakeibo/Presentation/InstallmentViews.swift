@@ -17,7 +17,13 @@ struct InstallmentRegisterView: View {
     @State private var liabilityAccountId: UUID?
     @State private var memo = ""
     @State private var registerAsset = false
-    @State private var usefulMonths = "36"
+    /// The useful life is entered as whole years plus months (0...11); only the total in months is saved.
+    @State private var usefulYears = "3"
+    @State private var usefulMonths = "0"
+    @State private var residual = "0"
+    @State private var assetKind = ""
+    /// Until the user types a kind, it follows the selected expense category.
+    @State private var assetKindEdited = false
     @State private var useBonus = false
     @State private var bonusMonths: Set<Int> = [6, 12]
     @State private var bonusAmount = ""
@@ -96,22 +102,70 @@ struct InstallmentRegisterView: View {
         if value.total < value.principal { return "支払総額は購入額以上である必要があります。" }
         if value.total < Int64(value.cycles) { return "支払総額は回数以上である必要があります。" }
         if let message = bonusProblem(value) { return message }
+        if registerAsset, let message = assetProblem { return message }
         if payers.isEmpty { return "支払元（現金・銀行口座）を追加してください。" }
         if liabilities.isEmpty { return "未払口座（クレジットカード・借入金）を追加してください。" }
         if paymentAccountId == nil || liabilityAccountId == nil { return "支払元と未払口座を選んでください。" }
-        if registerAsset, !usefulMonthsAreValid { return "使用予定月数は1か月以上1,200か月以下で入力してください。" }
         return nil
     }
 
-    private var usefulMonthsAreValid: Bool {
-        guard let months = Int(usefulMonths) else { return false }
-        return (1...1_200).contains(months)
+    /// A whole number from a field; an empty field counts as 0, anything else that is not digits is nil.
+    private func wholeNumber(_ text: String) -> Int? {
+        if text.isEmpty { return 0 }
+        guard text.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return Int(text)
+    }
+
+    /// The useful life in months (years × 12 + months), or nil when it is not 1...1,200 months.
+    private var usefulTotalMonths: Int? {
+        guard let years = wholeNumber(usefulYears), let months = wholeNumber(usefulMonths),
+              years <= 100, months <= 11 else { return nil }
+        let total = years * 12 + months
+        return (1...1_200).contains(total) ? total : nil
+    }
+
+    private var residualValue: Int64? {
+        if residual.isEmpty { return 0 }
+        guard residual.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return Int64(residual)
+    }
+
+    private var categoryName: String { model.categories.first { $0.id == categoryId }?.name ?? "その他" }
+
+    private var assetKindName: String {
+        let raw = (assetKindEdited ? assetKind : categoryName).trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? "その他" : raw
+    }
+
+    private var assetKindBinding: Binding<String> {
+        Binding(get: { assetKindEdited ? assetKind : categoryName },
+                set: { assetKind = $0; assetKindEdited = true })
+    }
+
+    /// Why the asset fields cannot be saved, or nil. The same limits as `FinanceRules.validate` applies.
+    private var assetProblem: String? {
+        guard wholeNumber(usefulYears) != nil, wholeNumber(usefulMonths) != nil else {
+            return "使用予定の年と月は、0以上の整数で入力してください。"
+        }
+        if let months = wholeNumber(usefulMonths), months > 11 { return "使用予定の月は、0〜11で入力してください。" }
+        if usefulTotalMonths == nil { return "使用予定は、1か月以上1,200か月（100年）以下で入力してください。" }
+        guard let residualValue else { return "予想残存価値は、0円以上の整数で入力してください。" }
+        if let price = parsed?.principal, residualValue > price { return "予想残存価値は、購入額以下で入力してください。" }
+        if assetKindName.count > 100 { return "所有物の種類は、100文字以内で入力してください。" }
+        return nil
+    }
+
+    /// "What will this add to the effective monthly cost?", from the same spreading as the effective budget.
+    private var assetEstimate: AssetCostEstimate? {
+        guard registerAsset, assetProblem == nil, let price = parsed?.principal,
+              let months = usefulTotalMonths, let residualValue else { return nil }
+        return FinanceRules.assetCostEstimate(price: price, residual: residualValue, usefulMonths: months)
     }
 
     /// True when the reason saving is blocked is a field inside "詳細", so the section must be opened.
     private var problemInDetails: Bool {
         guard let value = parsed else { return false }
-        return bonusProblem(value) != nil || (registerAsset && !usefulMonthsAreValid)
+        return bonusProblem(value) != nil || (registerAsset && assetProblem != nil)
     }
 
     /// The schedule for the amounts entered, independent of the accounts: the same functions as when saving.
@@ -151,6 +205,13 @@ struct InstallmentRegisterView: View {
     @ViewBuilder private var purchaseSection: some View {
         Section("購入") {
             TextField("名前（例: パソコン）", text: $name).accessibilityIdentifier("installment.name")
+            Picker("支出カテゴリ", selection: $categoryId) {
+                ForEach(model.categories.filter { $0.type == .expense && !$0.isArchived }) {
+                    Text($0.name).tag($0.id)
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("installment.category")
             UnitField(title: "購入額（元本）", unit: "円", text: $principal, identifier: "installment.principal")
             Toggle("手数料・利息あり", isOn: $hasFee).accessibilityIdentifier("installment.hasFee")
             if hasFee {
@@ -167,6 +228,11 @@ struct InstallmentRegisterView: View {
             }
             Text("毎月払いです。各回は円未満を切り捨て、余りは最終回に足します。")
                 .font(.caption).foregroundStyle(.secondary)
+            if !registerAsset {
+                Text("所有物として登録すると、購入額が使用期間に配分されて実質家計簿に反映されます（詳細で設定）。")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("installment.assetHint")
+            }
         }
     }
 
@@ -225,16 +291,22 @@ struct InstallmentRegisterView: View {
             .accessibilityValue(showDetails ? "開いています" : "閉じています")
             if showDetails {
                 DatePicker("購入日", selection: $purchaseDate, displayedComponents: .date)
-                Picker("支出カテゴリ", selection: $categoryId) {
-                    ForEach(model.categories.filter { $0.type == .expense && !$0.isArchived }) {
-                        Text($0.name).tag($0.id)
-                    }
-                }
                 bonusFields
                 Toggle("購入した所有物として登録", isOn: $registerAsset)
+                    .accessibilityIdentifier("installment.registerAsset")
                 if registerAsset {
-                    UnitField(title: "使用予定月数", unit: "か月", text: $usefulMonths, identifier: "installment.usefulMonths",
-                              prompt: "36")
+                    UnitField(title: "使用予定（年）", unit: "年", text: $usefulYears,
+                              identifier: "installment.usefulYears", prompt: "3")
+                    UnitField(title: "使用予定（月）", unit: "か月", text: $usefulMonths,
+                              identifier: "installment.usefulMonths", prompt: "0")
+                    UnitField(title: "予想残存価値", unit: "円", text: $residual,
+                              identifier: "installment.residual", prompt: "0")
+                    TextField("所有物の種類", text: assetKindBinding)
+                        .accessibilityIdentifier("installment.assetKind")
+                    if let estimate = assetEstimate {
+                        Text("実質コストの目安: 毎月 約" + yen(estimate.firstMonthly) + " × \(estimate.months)か月（購入月から）")
+                            .accessibilityIdentifier("installment.assetEstimate")
+                    }
                 }
                 TextField("メモ", text: $memo, axis: .vertical).accessibilityIdentifier("installment.memo")
             }
@@ -293,8 +365,12 @@ struct InstallmentRegisterView: View {
     private func save() {
         guard problem == nil, let value = parsed,
               let paymentAccountId, let liabilityAccountId else { return }
-        let asset = registerAsset
-            ? FinanceUseCases.InstallmentInput.AssetInput(usefulMonths: Int(usefulMonths) ?? 36) : nil
+        let asset: FinanceUseCases.InstallmentInput.AssetInput?
+        if registerAsset, let months = usefulTotalMonths, let residualValue {
+            asset = .init(category: assetKindName, usefulMonths: months, expectedResidual: residualValue)
+        } else {
+            asset = nil
+        }
         let input = FinanceUseCases.InstallmentInput(name: name, categoryId: categoryId,
             principal: value.principal, totalPayment: value.total, cycles: value.cycles,
             purchaseDate: purchaseDate, firstDueDate: firstDue, paymentAccountId: paymentAccountId,

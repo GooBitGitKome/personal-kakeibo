@@ -93,6 +93,29 @@ final class InstallmentUseCaseTests: XCTestCase {
         XCTAssertEqual(try s.store.snapshot(), before)
     }
 
+    /// The asset the registration form builds (kind, useful life, residual value) is saved as entered, and the
+    /// effective household budget shows what the form's estimate promised.
+    @MainActor func testAssetKindAndResidualAreSavedAndFeedTheEffectiveMonth() throws {
+        let s = try setup()
+        _ = try register(s, principal: 120_000, total: 120_000, cycles: 12,
+                         asset: .init(category: "家電", usefulMonths: 36, expectedResidual: 12_000))
+        let finance = try s.store.snapshot().finance
+        let asset = try XCTUnwrap(finance.assets.first)
+        XCTAssertEqual(asset.category, "家電")
+        XCTAssertEqual(asset.usefulMonths, 36)
+        XCTAssertEqual(asset.expectedResidual, 12_000)
+        let estimate = try XCTUnwrap(FinanceRules.assetCostEstimate(price: 120_000, residual: 12_000, usefulMonths: 36))
+        XCTAssertEqual(estimate.firstMonthly, 3_000)
+        let purchaseMonth = try FinanceRules.effectiveMonth(finance, month: Month(date: date(2026, 11, 1)))
+        XCTAssertEqual(purchaseMonth.assets, estimate.firstMonthly)
+        XCTAssertEqual(purchaseMonth.contracts, 0)
+
+        let before = try s.store.snapshot()
+        XCTAssertThrowsError(try register(s, principal: 100_000, total: 100_000, cycles: 12,
+                                          asset: .init(usefulMonths: 36, expectedResidual: 100_001)))
+        XCTAssertEqual(try s.store.snapshot(), before)
+    }
+
     @MainActor func testConfirmingPaymentsUsesPlannedSplitAndAllowsActualAmounts() throws {
         let s = try setup()
         let id = try register(s)

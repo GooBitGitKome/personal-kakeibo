@@ -171,4 +171,78 @@ final class InstallmentRegistrationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["購入額（元本）"].exists)
         app.terminate()
     }
+
+    @MainActor private func control(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @MainActor private func chooseCategory(_ name: String, in app: XCUIApplication) {
+        let picker = control("installment.category", in: app)
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let option = app.buttons[name].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        option.tap()
+    }
+
+    @MainActor func testExpenseCategoryIsOnTheFirstScreenAndSelectable() {
+        let app = openRegistration()
+        // On the first screen with the details still folded.
+        let category = control("installment.category", in: app)
+        XCTAssertTrue(category.waitForExistence(timeout: 5))
+        XCTAssertTrue(category.isHittable)
+        XCTAssertEqual(app.buttons["installment.detailsToggle"].value as? String ?? "閉じています", "閉じています")
+
+        chooseCategory("交通費", in: app)
+        let deadline = Date().addingTimeInterval(5)
+        func shown() -> Bool { ((category.value as? String) ?? "").contains("交通費") || category.label.contains("交通費") }
+        while Date() < deadline && !shown() { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        XCTAssertTrue(shown(), "label: \(category.label), value: \(String(describing: category.value))")
+
+        // Without the asset registration the screen says what registering it would do.
+        let hint = control("installment.assetHint", in: app)
+        for _ in 0..<6 where !hint.exists { app.swipeUp() }
+        XCTAssertTrue(hint.exists)
+        app.terminate()
+    }
+
+    @MainActor func testAssetFieldsShowTheEstimateAndRejectAnOutOfRangeLife() {
+        let app = openRegistration()
+        chooseCategory("交通費", in: app)
+        type("パソコン", into: app.textFields["installment.name"])
+        type("120000", into: app.textFields["installment.principal"])
+
+        let details = app.buttons["installment.detailsToggle"]
+        reveal(details, in: app)
+        details.tap()
+        let assetSwitch = app.switches["installment.registerAsset"]
+        reveal(assetSwitch, in: app)
+        // A tap in the middle of the row misses the switch; tap its trailing edge.
+        assetSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+
+        let years = app.textFields["installment.usefulYears"]
+        let months = app.textFields["installment.usefulMonths"]
+        let residual = app.textFields["installment.residual"]
+        let kind = app.textFields["installment.assetKind"]
+        reveal(years, in: app)
+        XCTAssertEqual(years.value as? String, "3")
+        XCTAssertEqual(months.value as? String, "0")
+        // The kind follows the selected expense category until it is typed over.
+        XCTAssertEqual(kind.value as? String, "交通費")
+
+        type("12000", into: residual, replacing: true)
+        let estimate = app.staticTexts["installment.assetEstimate"]
+        XCTAssertTrue(estimate.waitForExistence(timeout: 5))
+        XCTAssertTrue(estimate.label.contains("毎月 約3,000円 × 36か月"), estimate.label)
+
+        // Months run 0...11: 12 is rejected, the reason is shown and the estimate goes away.
+        type("12", into: months, replacing: true)
+        let problem = app.staticTexts["installment.problem"]
+        for _ in 0..<6 where !problem.exists { app.swipeUp() }
+        XCTAssertTrue(problem.waitForExistence(timeout: 5))
+        XCTAssertTrue(problem.label.contains("0〜11"), problem.label)
+        let gone = NSPredicate(format: "exists == false")
+        wait(for: [XCTNSPredicateExpectation(predicate: gone, object: estimate)], timeout: 5)
+        app.terminate()
+    }
 }
