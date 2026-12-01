@@ -32,9 +32,11 @@ extension FinanceUseCases {
         }
     }
 
-    /// Takes back a recorded payment of a subscription (or another contract that is not an installment plan or a
-    /// loan): the transaction and its account posting are removed and the payment goes back to `status`
-    /// (`.pending` shows it among the scheduled payments again, `.skipped` keeps it as not paid), in one save.
+    /// Takes back a recorded payment: its transaction, account postings and (for an installment or loan) its
+    /// settlement are removed and the payment goes back to `status` (`.pending` shows it among the scheduled
+    /// payments again, `.skipped` keeps it as not paid), in one save. `FinanceRules.revertRefusal` says when it
+    /// cannot: an installment plan goes back to pending only, from its newest payment, and not after its terms
+    /// were changed, it was prepaid or cancelled.
     public func revertRecordedPayment(paymentId: UUID, to status: ScheduledPaymentStatus) throws {
         try repository.revertRecordedPayment(id: paymentId, to: status)
     }

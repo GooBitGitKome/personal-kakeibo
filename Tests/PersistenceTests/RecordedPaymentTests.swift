@@ -331,13 +331,16 @@ final class RecordedPaymentTests: XCTestCase {
         XCTAssertFalse(snapshot.finance.payments.contains { $0.id == payment.id && $0.status == .pending })
     }
 
-    @MainActor func testTakingARecordBackIsRefusedForInstallmentsRefundsAndOtherStates() throws {
+    @MainActor func testTakingARecordBackIsRefusedForRefundsStatusesItCannotHaveAndOtherStates() throws {
         let s = try setup()
         let (_, installment) = try installmentWithOnePaid(s, firstDue: date(2026, 11, 10), paidOn: date(2026, 11, 12))
         let contract = try subscribe(s, first: date(2026, 11, 10))
         let payment = try record(s, contract, on: date(2026, 11, 12))
         let before = try s.store.snapshot()
-        XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: installment.id, to: .pending))
+        // An installment plan only goes back to pending: skipping would leave principal unpaid.
+        XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: installment.id, to: .skipped)) {
+            XCTAssertEqual($0 as? PaymentRevertRefusal, .statusNotAllowed)
+        }
         XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: payment.id, to: .cancelled))
         let pending = try XCTUnwrap(before.finance.payments.first { $0.status == .pending })
         XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: pending.id, to: .pending))
@@ -348,9 +351,129 @@ final class RecordedPaymentTests: XCTestCase {
                               accountId: s.bank.id, memo: "")
         let refunded = try s.store.snapshot()
         XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: payment.id, to: .pending)) {
-            XCTAssertEqual($0 as? FinanceError, .refunded)
+            XCTAssertEqual($0 as? PaymentRevertRefusal, .refunded)
         }
         XCTAssertEqual(try s.store.snapshot(), refunded)
+    }
+
+    // MARK: - Taking an installment or loan payment back (confirmed by mistake)
+
+    @MainActor private func recordNextInstallment(_ s: Setup, _ contractId: UUID, on day: Date) throws -> ScheduledPayment {
+        let finance = try s.store.snapshot().finance
+        let payment = try XCTUnwrap(finance.payments.filter { $0.contractId == contractId && $0.status == .pending }
+            .min { $0.dueDate < $1.dueDate })
+        let split = try XCTUnwrap(try finance.suggestedSplit(for: payment, amount: payment.expectedAmount))
+        try s.useCases.recordPayment(payment, amount: payment.expectedAmount, categoryId: s.category.id, date: day,
+                                     accountId: s.bank.id, principal: split.principal, memo: "パソコン")
+        return payment
+    }
+
+    @MainActor func testTakingTheNewestInstallmentPaymentBackRestoresTheAccountsAndThePlan() throws {
+        let s = try setup()
+        let (contractId, payment) = try installmentWithOnePaid(s, firstDue: date(2026, 11, 10), paidOn: date(2026, 11, 12))
+        let paidState = try s.store.snapshot()
+        let recorded = try XCTUnwrap(paidState.finance.payments.first { $0.id == payment.id })
+        XCTAssertNotNil(recorded.settlementEventId)
+        let bankBefore = try FinanceRules.accountBalance(s.bank, postings: paidState.finance.postings, asOf: far)
+        XCTAssertLessThan(bankBefore, 500_000)
+
+        try s.useCases.revertRecordedPayment(paymentId: payment.id, to: .pending)
+        let snapshot = try s.store.snapshot()
+        let back = try XCTUnwrap(snapshot.finance.payments.first { $0.id == payment.id })
+        XCTAssertEqual(back.status, .pending)
+        XCTAssertNil(back.actualAmount)
+        XCTAssertNil(back.principalAmount)
+        XCTAssertNil(back.interestAmount)
+        XCTAssertNil(back.transactionId)
+        XCTAssertNil(back.settlementEventId)
+        XCTAssertEqual(back.expectedAmount, recorded.expectedAmount)
+        XCTAssertFalse(snapshot.finance.postings.contains { $0.eventId == recorded.settlementEventId })
+        XCTAssertFalse(snapshot.transactions.contains { $0.id == recorded.transactionId })
+        XCTAssertEqual(try FinanceRules.accountBalance(s.bank, postings: snapshot.finance.postings, asOf: far), 500_000)
+        XCTAssertEqual(try FinanceRules.accountBalance(s.loan, postings: snapshot.finance.postings, asOf: far), 120_000)
+        let status = try XCTUnwrap(try snapshot.finance.installmentStatus(for: contractId))
+        XCTAssertEqual(status, InstallmentStatus(paidCount: 0, remainingCount: 12, remainingPayment: 121_200,
+                                                 remainingPrincipal: 120_000))
+        // It can be confirmed again.
+        _ = try recordNextInstallment(s, contractId, on: date(2026, 11, 12))
+        XCTAssertEqual(try XCTUnwrap(try s.store.snapshot().finance.installmentStatus(for: contractId)).paidCount, 1)
+    }
+
+    @MainActor func testOnlyTheNewestInstallmentPaymentCanBeTakenBack() throws {
+        let s = try setup()
+        let (contractId, first) = try installmentWithOnePaid(s, firstDue: date(2026, 11, 10), paidOn: date(2026, 11, 10))
+        let second = try recordNextInstallment(s, contractId, on: date(2026, 12, 10))
+        let before = try s.store.snapshot()
+        XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: first.id, to: .pending)) {
+            XCTAssertEqual($0 as? PaymentRevertRefusal, .notLatest)
+        }
+        XCTAssertEqual(try s.store.snapshot(), before)
+        try s.useCases.revertRecordedPayment(paymentId: second.id, to: .pending)
+        try s.useCases.revertRecordedPayment(paymentId: first.id, to: .pending)
+        XCTAssertEqual(try XCTUnwrap(try s.store.snapshot().finance.installmentStatus(for: contractId)).paidCount, 0)
+    }
+
+    @MainActor func testTakingTheLastPaymentBackOpensTheEndedPlanAgain() throws {
+        let s = try setup()
+        let id = try s.useCases.registerInstallment(.init(name: "パソコン", categoryId: s.category.id,
+            principal: 20_000, totalPayment: 20_000, cycles: 2, purchaseDate: date(2026, 11, 1),
+            firstDueDate: date(2026, 11, 10), paymentAccountId: s.bank.id, liabilityAccountId: s.loan.id))
+        _ = try recordNextInstallment(s, id, on: date(2026, 11, 10))
+        let last = try recordNextInstallment(s, id, on: date(2026, 12, 10))
+        XCTAssertEqual(try s.store.snapshot().finance.contracts.first { $0.id == id }?.status, .ended)
+        try s.useCases.revertRecordedPayment(paymentId: last.id, to: .pending)
+        let snapshot = try s.store.snapshot()
+        XCTAssertEqual(snapshot.finance.contracts.first { $0.id == id }?.status, .active)
+        XCTAssertEqual(try XCTUnwrap(try snapshot.finance.installmentStatus(for: id)).remainingPrincipal, 10_000)
+    }
+
+    @MainActor func testAPlanWhoseTermsChangedCannotTakeAnEarlierPaymentBack() throws {
+        let s = try setup()
+        let (contractId, first) = try installmentWithOnePaid(s, firstDue: date(2026, 11, 10), paidOn: date(2026, 11, 10))
+        let status = try XCTUnwrap(try s.store.snapshot().finance.installmentStatus(for: contractId))
+        try s.useCases.changeInstallmentTerms(contractId, remainingTotal: status.remainingPrincipal, remainingCycles: 5,
+            expectedPendingCount: status.remainingCount, expectedRemainingPrincipal: status.remainingPrincipal)
+        let before = try s.store.snapshot()
+        XCTAssertThrowsError(try s.useCases.revertRecordedPayment(paymentId: first.id, to: .pending)) {
+            XCTAssertEqual($0 as? PaymentRevertRefusal, .planChanged)
+        }
+        XCTAssertEqual(try s.store.snapshot(), before)
+    }
+
+    @MainActor func testALoanPaymentCanBeTakenBackAsSkipped() throws {
+        let s = try setup()
+        let loan = FinanceContract(name: "ローン", kind: .loan, categoryId: s.category.id, expectedAmount: 5_000,
+                                   startDate: date(2026, 11, 10), firstDueDate: date(2026, 11, 10),
+                                   paymentAccountId: s.bank.id, liabilityAccountId: s.loan.id)
+        try s.useCases.saveContract(loan, effectiveFrom: date(2026, 10, 1))
+        let payment = try XCTUnwrap(try s.store.snapshot().finance.payments
+            .filter { $0.contractId == loan.id && $0.status == .pending }.min { $0.dueDate < $1.dueDate })
+        try s.useCases.recordPayment(payment, amount: 5_000, categoryId: s.category.id, date: date(2026, 11, 10),
+                                     accountId: s.bank.id, principal: 4_500, memo: "ローン")
+        try s.useCases.revertRecordedPayment(paymentId: payment.id, to: .skipped)
+        let snapshot = try s.store.snapshot()
+        XCTAssertEqual(snapshot.finance.payments.first { $0.id == payment.id }?.status, .skipped)
+        XCTAssertTrue(snapshot.transactions.isEmpty)
+        XCTAssertEqual(try FinanceRules.accountBalance(s.bank, postings: snapshot.finance.postings, asOf: far), 500_000)
+    }
+
+    // MARK: - Editing a subscription's schedule after a payment was recorded
+
+    @MainActor func testMovingTheBillingDayAfterARecordedPaymentDoesNotBillThatMonthAgain() throws {
+        let s = try setup()
+        var contract = try subscribe(s, first: date(2026, 11, 10))
+        try record(s, contract, on: date(2026, 11, 10))
+        contract.firstDueDate = date(2026, 11, 15)
+        contract.startDate = date(2026, 11, 15)
+        try s.useCases.saveContract(contract, effectiveFrom: date(2026, 11, 12))
+        try s.useCases.ensurePayments(through: far)
+
+        let payments = try s.store.snapshot().finance.payments.filter { $0.contractId == contract.id && $0.status != .cancelled }
+        let november = Month(date: date(2026, 11, 1))
+        XCTAssertEqual(payments.filter { Month(date: $0.dueDate) == november }.map(\.status), [.recorded])
+        let next = try XCTUnwrap(payments.filter { $0.status == .pending }.min { $0.dueDate < $1.dueDate })
+        XCTAssertEqual(next.dueDate, date(2026, 12, 15))
+        XCTAssertEqual(payments.filter { Month(date: $0.dueDate) == Month(date: date(2026, 12, 1)) }.count, 1)
     }
 
     @MainActor func testAFailedSaveLeavesTheRecordAsItWas() throws {

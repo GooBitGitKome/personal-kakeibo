@@ -33,6 +33,12 @@ struct RecordCorrectionView: View {
     private var contract: FinanceContract? { model.contract(for: payment) }
     private var settlement: Bool { contract.map(FinanceRules.isSettlementContract) ?? true }
     private var hasTransaction: Bool { payment.transactionId != nil }
+    /// What the payment can go back to, and why not when it cannot (an installment plan: pending only, newest first).
+    private var revertStatuses: [ScheduledPaymentStatus] { contract.map(FinanceRules.revertStatuses) ?? [] }
+    private var revertRefusal: PaymentRevertRefusal? {
+        FinanceRules.revertRefusal(of: payment, to: .pending, in: model.finance)
+    }
+    private var canSkip: Bool { revertStatuses.contains(.skipped) }
 
     private var enteredAmount: Int64? { try? AmountValidator.parse(amount) }
 
@@ -73,10 +79,17 @@ struct RecordCorrectionView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("correction.reflectNote")
                 }
-                if !settlement {
-                    Section {
+                Section {
+                    if let refusal = revertRefusal {
+                        Text(refusal.localizedDescription).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("correction.revertRefusal")
+                    } else {
                         Button("記録を取り消す", role: .destructive) { confirmingRevert = true }
                             .accessibilityIdentifier("correction.revert")
+                        if settlement {
+                            Text("誤って確認した場合に使います。元本・利息の記録と、口座の動きも元に戻り、この回は未確定の予定に戻ります。")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("correction.problem") }
@@ -94,10 +107,14 @@ struct RecordCorrectionView: View {
             }
             .confirmationDialog("支払いの記録を取り消しますか？", isPresented: $confirmingRevert, titleVisibility: .visible) {
                 Button("未確定に戻す") { revert(to: .pending) }
-                Button("スキップにする", role: .destructive) { revert(to: .skipped) }
+                if canSkip {
+                    Button("スキップにする", role: .destructive) { revert(to: .skipped) }
+                }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("「未確定に戻す」は、支払予定に戻します。自動記録の契約では、次の起動で再び記録されます。「スキップにする」は、この回を払わなかったものとして残し、取り消せません。")
+                Text(canSkip
+                     ? "「未確定に戻す」は、支払予定に戻します。自動記録の契約では、次の起動で再び記録されます。「スキップにする」は、この回を払わなかったものとして残し、取り消せません。"
+                     : "この回の記録（元本・利息・口座の動き）を消して、未確定の予定に戻します。")
             }
         }
     }
