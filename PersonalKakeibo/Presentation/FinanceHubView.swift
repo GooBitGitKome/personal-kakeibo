@@ -247,13 +247,6 @@ struct ScheduledPaymentsView: View {
                     } else {
                         row
                     }
-                    // A recorded payment opens its correction; skipped and cancelled ones have nothing to change.
-                    if payment.status == .recorded {
-                        Button { correcting = payment } label: { row.foregroundStyle(.primary) }
-                            .accessibilityIdentifier("payment.recorded." + (model.contract(for: payment)?.name ?? ""))
-                    } else {
-                        row
-                    }
                 }
             }
         }
