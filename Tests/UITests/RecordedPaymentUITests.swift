@@ -96,10 +96,15 @@ final class RecordedPaymentUITests: XCTestCase {
         let target = row("シナリオ配信サービス", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: 10))
         target.swipeLeft()
-        let delete = app.buttons["削除"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
-        delete.tap()
-        XCTAssertTrue(app.buttons["未確定に戻す"].waitForExistence(timeout: 5))
+        // A full swipe runs the first action at once; a short one only shows the buttons. Either way the
+        // question about what the payment becomes comes up.
+        let revert = app.buttons["未確定に戻す"]
+        if !revert.waitForExistence(timeout: 3) {
+            let delete = app.buttons["削除"]
+            XCTAssertTrue(delete.waitForExistence(timeout: 5))
+            delete.tap()
+        }
+        XCTAssertTrue(revert.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["スキップにする"].exists)
         app.buttons["未確定に戻す"].tap()
         let gone = NSPredicate(format: "exists == false")
