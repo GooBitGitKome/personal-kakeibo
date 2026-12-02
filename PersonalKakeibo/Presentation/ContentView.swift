@@ -245,7 +245,50 @@ struct HistoryView: View {
     @State private var editing: PersonalKakeiboDomain.Transaction?
     @State private var deleting: PersonalKakeiboDomain.Transaction?
     @State private var refunding: PersonalKakeiboDomain.Transaction?
+    @State private var reverting: PersonalKakeiboDomain.Transaction?
     var rows: [PersonalKakeiboDomain.Transaction] { model.monthly.filter { (filter == nil || $0.categoryId == filter) && (!savingsOnly || $0.isSavingsEligible) } }
+
+    /// Contract payments of the month (display-only). A filter on the genre or on savings applies to
+    /// transactions only, so while one is on there are no payment rows.
+    private var paymentRows: [HistoryPaymentRow] {
+        guard filter == nil, !savingsOnly else { return [] }
+        return FinanceRules.historyPayments(payments: model.finance.payments, contracts: model.finance.contracts,
+                                            accounts: model.finance.accounts, postings: model.finance.postings,
+                                            month: model.month)
+    }
+
+    private enum Item: Identifiable {
+        case transaction(PersonalKakeiboDomain.Transaction)
+        case payment(HistoryPaymentRow)
+        var id: UUID {
+            switch self {
+            case .transaction(let entry): entry.id
+            case .payment(let row): row.id
+            }
+        }
+        var date: Date {
+            switch self {
+            case .transaction(let entry): entry.occurredAt
+            case .payment(let row): row.date
+            }
+        }
+        var isTransaction: Bool {
+            if case .transaction = self { true } else { false }
+        }
+    }
+
+    /// The transactions and the recorded installment and loan payments, newest first; on the same date a
+    /// transaction comes first and the original order is kept.
+    private var items: [Item] {
+        let recorded: [Item] = paymentRows.filter { $0.phase == .recorded }.map { Item.payment($0) }
+        let all: [Item] = rows.map { Item.transaction($0) } + recorded
+        func newestFirst(_ lhs: (offset: Int, element: Item), _ rhs: (offset: Int, element: Item)) -> Bool {
+            if lhs.element.date != rhs.element.date { return lhs.element.date > rhs.element.date }
+            if lhs.element.isTransaction != rhs.element.isTransaction { return lhs.element.isTransaction }
+            return lhs.offset < rhs.offset
+        }
+        return all.enumerated().sorted(by: newestFirst).map { $0.element }
+    }
     var body: some View {
         List {
             MonthControl(model: model)
@@ -256,25 +299,19 @@ struct HistoryView: View {
                 ForEach(model.categories) { Text($0.name + ($0.type == .income ? "（収入）" : "（支出）")).tag(Optional($0.id)) }
             }
             Toggle("節約可能な取引のみ", isOn: $savingsOnly)
-            if rows.isEmpty { Text("この月の取引はありません。") }
-            ForEach(rows) { entry in
-                Button { editing = entry } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text((entry.type == .income ? "収入 " : "支出 ") + yen(entry.amount)).foregroundStyle(.primary)
-                        Text(model.categories.first { $0.id == entry.categoryId }?.name ?? "不明なジャンル").foregroundStyle(.secondary)
-                        Text(entry.occurredAt, style: .date).foregroundStyle(.secondary)
-                        if let tag = model.managementTag(for: entry) {
-                            Label(tag, systemImage: "tag")
-                                .font(.caption).foregroundStyle(.blue)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
-                        }
-                        if entry.isSavingsEligible { Label("節約可能", systemImage: "leaf").foregroundStyle(.green) }
-                        if !entry.memo.isEmpty { Text(entry.memo).foregroundStyle(.secondary) }
-                    }
-                }.swipeActions {
-                    Button("削除", role: .destructive) { deleting = entry }
-                    if entry.type == .expense { Button("返金") { refunding = entry } }
+            let scheduled = paymentRows.filter { $0.phase == .scheduled }
+            if !scheduled.isEmpty {
+                Section {
+                    ForEach(scheduled) { row in scheduledRow(row) }
+                } header: {
+                    Text("支払予定（総支出に含みません）")
+                }
+            }
+            if items.isEmpty { Text("この月の取引はありません。") }
+            ForEach(items) { item in
+                switch item {
+                case .transaction(let entry): transactionRow(entry)
+                case .payment(let row): recordedPaymentRow(row)
                 }
             }
             ForEach(model.finance.refunds.filter { model.month.range.contains($0.date) }) { refund in
@@ -291,6 +328,89 @@ struct HistoryView: View {
                 Button("削除", role: .destructive) { if let entry = deleting { model.delete(entry.id) }; deleting = nil }
                 Button("キャンセル", role: .cancel) { deleting = nil }
             } message: { if let entry = deleting { Text(yen(entry.amount) + "・" + (model.categories.first { $0.id == entry.categoryId }?.name ?? "")) } }
+            .confirmationDialog("支払いの記録を取り消しますか？", isPresented: Binding(get: { reverting != nil }, set: { if !$0 { reverting = nil } }), titleVisibility: .visible) {
+                Button("未確定に戻す") { revert(to: .pending) }
+                Button("スキップにする", role: .destructive) { revert(to: .skipped) }
+                Button("キャンセル", role: .cancel) { reverting = nil }
+            } message: {
+                Text("「未確定に戻す」は、支払予定に戻します。自動記録の契約では、次の起動で再び記録されます。「スキップにする」は、この回を払わなかったものとして残し、取り消せません。")
+            }
+    }
+    @ViewBuilder private func transactionRow(_ entry: PersonalKakeiboDomain.Transaction) -> some View {
+        Button { editing = entry } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text((entry.type == .income ? "収入 " : "支出 ") + yen(entry.amount)).foregroundStyle(.primary)
+                Text(model.categories.first { $0.id == entry.categoryId }?.name ?? "不明なジャンル").foregroundStyle(.secondary)
+                Text(entry.occurredAt, style: .date).foregroundStyle(.secondary)
+                if let tag = model.managementTag(for: entry) {
+                    Label(tag, systemImage: "tag")
+                        .font(.caption).foregroundStyle(.blue)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                }
+                if entry.isSavingsEligible { Label("節約可能", systemImage: "leaf").foregroundStyle(.green) }
+                if !entry.memo.isEmpty { Text(entry.memo).foregroundStyle(.secondary) }
+            }
+        }.swipeActions {
+            // Only the records registered together with others are held back: the interest of an
+            // installment or loan payment is changed from the management screen, and a refunded
+            // transaction stays. A subscription payment is taken back through a choice of what it becomes.
+            switch model.recordLink(of: entry) {
+            case .none:
+                Button("削除", role: .destructive) { deleting = entry }
+            case .simplePayment:
+                Button("削除", role: .destructive) { reverting = entry }
+            case .settlementPayment:
+                Button("管理で変更") { model.openPaymentsInManagement() }
+            case .refunded:
+                EmptyView()
+            }
+            if entry.type == .expense { Button("返金") { refunding = entry } }
+        }
+    }
+
+    /// A payment that falls due this month and is not confirmed yet. Opening it goes to the scheduled
+    /// payments in management, the one place payments are recorded.
+    private func scheduledRow(_ row: HistoryPaymentRow) -> some View {
+        Button { model.openPaymentsInManagement() } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(row.contractName).foregroundStyle(.primary)
+                    Spacer()
+                    Label("未確定", systemImage: "clock").font(.caption).foregroundStyle(.primary)
+                }
+                Text("予定 " + yen(row.amount)).foregroundStyle(.primary)
+                Text(row.date, style: .date).foregroundStyle(.primary)
+                if let account = row.accountName { Text("支払元 " + account).foregroundStyle(.primary) }
+            }
+        }
+        .accessibilityIdentifier("history.scheduled")
+        .accessibilityHint("管理の支払予定を開きます")
+    }
+
+    /// An installment or loan payment settled this month: the whole payment with its split. Display-only.
+    private func recordedPaymentRow(_ row: HistoryPaymentRow) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("分割・返済の支払い " + yen(row.amount)).foregroundStyle(.primary)
+            Text(row.contractName).foregroundStyle(.primary)
+            Text(row.date, style: .date).foregroundStyle(.primary)
+            if let principal = row.principal, let interest = row.interest {
+                Text("元金 " + yen(principal) + "・利息 " + yen(interest)).foregroundStyle(.primary)
+                if interest > 0 {
+                    Text("うち利息は、同じ日の支出に計上済みです。").foregroundStyle(.primary)
+                }
+            }
+            if let account = row.accountName { Text("支払元 " + account).foregroundStyle(.primary) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("表示専用です")
+        .accessibilityIdentifier("history.payment")
+    }
+    private func revert(to status: ScheduledPaymentStatus) {
+        guard let entry = reverting else { return }
+        reverting = nil
+        guard case .simplePayment(let payment, _) = model.recordLink(of: entry) else { return }
+        model.perform { try model.revertRecordedPayment(payment, to: status) }
     }
 }
 private struct RefundEditorView: View {
@@ -348,22 +468,46 @@ struct EditTransactionView: View {
         _date = State(initialValue: entry.occurredAt); _memo = State(initialValue: entry.memo)
         _isSavingsEligible = State(initialValue: entry.isSavingsEligible)
     }
+    private var link: RecordLink { model.recordLink(of: entry) }
+    private var locked: Bool { link.isLocked }
+    private var lockedReason: String? {
+        switch link {
+        case .settlementPayment:
+            "分割払い・ローンの支払いの記録のため、ここでは変更できません。管理の「支払予定」で、日付の変更と、誤って確認した記録の取り消しができます。金額を変えるには、残りの条件の変更または繰上返済を使ってください。"
+        case .refunded:
+            "返金の記録があるため、変更できません。"
+        case .none, .simplePayment:
+            nil
+        }
+    }
     var body: some View {
         NavigationStack {
             Form {
                 Text(entry.type == .expense ? "支出" : "収入")
-                TextField("金額", text: $amount).keyboardType(.numberPad)
-                CategoryButtons(categories: model.categories.filter { $0.type == entry.type && (!$0.isArchived || $0.id == entry.categoryId) }.sorted { $0.sortOrder < $1.sortOrder }, selection: Binding(get: { Optional(category) }, set: { if let id = $0 { category = id } }))
-                RecordedDatePicker(date: $date, transactions: model.transactions)
-                TextField("メモ", text: $memo, axis: .vertical)
-                Toggle("節約可能", isOn: $isSavingsEligible)
+                if let reason = lockedReason {
+                    Section {
+                        Text(reason).accessibilityIdentifier("edit.lockedReason")
+                        if case .settlementPayment = link {
+                            Button("管理の「支払予定」を開く") { dismiss(); model.openPaymentsInManagement() }
+                                .accessibilityIdentifier("edit.openPayments")
+                        }
+                    }
+                }
+                TextField("金額", text: $amount).keyboardType(.numberPad).disabled(locked)
+                    .accessibilityIdentifier("edit.amount")
+                CategoryButtons(categories: model.categories.filter { $0.type == entry.type && (!$0.isArchived || $0.id == entry.categoryId) }.sorted { $0.sortOrder < $1.sortOrder }, selection: Binding(get: { Optional(category) }, set: { if let id = $0 { category = id } })).disabled(locked)
+                RecordedDatePicker(date: $date, transactions: model.transactions).disabled(locked)
+                TextField("メモ", text: $memo, axis: .vertical).disabled(locked)
+                    .accessibilityIdentifier("edit.memo")
+                Toggle("節約可能", isOn: $isSavingsEligible).disabled(locked)
+                    .accessibilityIdentifier("edit.savings")
                 if let error { Text(error).foregroundStyle(.red) }
             }.dismissKeyboardOnSwipe().navigationTitle("取引を編集").toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("保存") {
                     do { try model.update(entry, amount: amount, category: category, date: date, memo: memo, isSavingsEligible: isSavingsEligible); dismiss() }
                     catch { self.error = error.localizedDescription }
-                } }
+                }.disabled(locked).accessibilityIdentifier("edit.save") }
             }
         }
     }

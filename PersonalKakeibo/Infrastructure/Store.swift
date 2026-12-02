@@ -145,9 +145,11 @@ import PersonalKakeiboDomain
             let financeRows = try context.fetch(FetchDescriptor<StoredFinanceState>())
             guard financeRows.count <= 1 else { throw KakeiboError.duplicateID }
             var finance = try financeRows.first?.value() ?? FinanceState()
-            guard !finance.refunds.contains(where: { $0.originalTransactionId == id }),
-                  !finance.payments.contains(where: { $0.transactionId == id })
-            else { throw StoreError.conflict }
+            // The history keeps these two apart from an ordinary delete: a refunded transaction stays, and the
+            // transaction of a recorded payment is taken back with `revertRecordedPayment`, which also puts the
+            // payment back. Say which one it is rather than a general conflict.
+            if finance.refunds.contains(where: { $0.originalTransactionId == id }) { throw FinanceError.refunded }
+            if finance.payments.contains(where: { $0.transactionId == id }) { throw FinanceError.linkedToPayment }
             finance.postings.removeAll { $0.eventId == id && ($0.kind == .transaction || $0.kind == .refund) }
             for index in finance.assets.indices {
                 if finance.assets[index].purchaseTransactionId == id { finance.assets[index].purchaseTransactionId = nil }
@@ -159,6 +161,62 @@ import PersonalKakeiboDomain
             try commit {
                 rows.forEach(context.delete); flags.forEach(context.delete)
                 if let row = financeRows.first { row.payload = try JSONEncoder().encode(finance) }
+            }
+        }
+    }
+    func revertRecordedPayment(id paymentId: UUID, to status: ScheduledPaymentStatus) throws {
+        return try access {
+            let financeRows = try context.fetch(FetchDescriptor<StoredFinanceState>())
+            guard financeRows.count == 1, let financeRow = financeRows.first else { throw FinanceError.missing }
+            var finance = try financeRow.value()
+            guard let index = finance.payments.firstIndex(where: { $0.id == paymentId }) else { throw FinanceError.changed }
+            let payment = finance.payments[index]
+            if let refusal = FinanceRules.revertRefusal(of: payment, to: status, in: finance) { throw refusal }
+            guard let contractIndex = finance.contracts.firstIndex(where: { $0.id == payment.contractId })
+            else { throw FinanceError.missing }
+
+            // An installment or loan payment is a settlement (cash out, principal down) plus, when there was
+            // interest, an interest transaction. Every record of the payment goes, so the accounts are as before.
+            if let eventId = payment.settlementEventId {
+                let before = finance.postings.count
+                finance.postings.removeAll { $0.eventId == eventId && $0.kind == .loanSettlement }
+                guard finance.postings.count < before else { throw FinanceError.missing }
+                finance.payments[index].principalAmount = nil
+                finance.payments[index].interestAmount = nil
+                finance.payments[index].settlementEventId = nil
+                // The last payment of a plan ends it; taking it back opens the plan again.
+                if finance.contracts[contractIndex].totalPayment != nil,
+                   finance.contracts[contractIndex].status == .ended {
+                    finance.contracts[contractIndex].status = .active
+                    finance.contracts[contractIndex].updatedAt = Date()
+                }
+            } else if payment.transactionId == nil {
+                throw FinanceError.invalid
+            }
+            var rows: [StoredTransaction] = []
+            var flags: [StoredSavingsFlag] = []
+            if let id = payment.transactionId {
+                rows = try context.fetch(FetchDescriptor<StoredTransaction>()).filter { $0.id == id }
+                guard rows.count <= 1 else { throw KakeiboError.duplicateID }
+                flags = try context.fetch(FetchDescriptor<StoredSavingsFlag>()).filter { $0.transactionId == id }
+                finance.postings.removeAll { $0.eventId == id && $0.kind == .transaction }
+                for assetIndex in finance.assets.indices {
+                    if finance.assets[assetIndex].purchaseTransactionId == id { finance.assets[assetIndex].purchaseTransactionId = nil }
+                    if finance.assets[assetIndex].saleTransactionId == id { finance.assets[assetIndex].saleTransactionId = nil }
+                }
+                for repairIndex in finance.repairs.indices where finance.repairs[repairIndex].transactionId == id {
+                    finance.repairs[repairIndex].transactionId = nil
+                }
+            }
+            finance.payments[index].status = status
+            finance.payments[index].actualAmount = nil
+            finance.payments[index].transactionId = nil
+            finance.payments[index].updatedAt = Date()
+            let remaining = try allTransactions().filter { $0.id != payment.transactionId }
+            try FinanceRules.validate(finance, categories: try allCategories(), transactions: remaining)
+            try commit {
+                rows.forEach(context.delete); flags.forEach(context.delete)
+                financeRow.payload = try JSONEncoder().encode(finance)
             }
         }
     }

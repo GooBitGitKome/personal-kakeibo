@@ -212,6 +212,7 @@ struct ScheduledPaymentsView: View {
     @State private var recording: ScheduledPayment?
     @State private var editing: ScheduledPayment?
     @State private var skipping: ScheduledPayment?
+    @State private var correcting: ScheduledPayment?
     var body: some View {
         List {
             Section("未払いの予定") {
@@ -235,11 +236,16 @@ struct ScheduledPaymentsView: View {
             Section("処理済み") {
                 ForEach(model.finance.payments.filter { $0.status != .pending }
                     .sorted { $0.dueDate > $1.dueDate }) { payment in
-                    VStack(alignment: .leading) {
+                    let row = VStack(alignment: .leading) {
                         Text(model.contract(for: payment)?.name ?? "支払予定")
-                        Text(payment.dueDate.formatted(date: .abbreviated, time: .omitted)
-                             + "・" + payment.status.rawValue)
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text(processedDetail(payment)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    // A recorded payment opens its correction; skipped and cancelled ones have nothing to change.
+                    if payment.status == .recorded {
+                        Button { correcting = payment } label: { row.foregroundStyle(.primary) }
+                            .accessibilityIdentifier("payment.recorded." + (model.contract(for: payment)?.name ?? ""))
+                    } else {
+                        row
                     }
                 }
             }
@@ -247,6 +253,7 @@ struct ScheduledPaymentsView: View {
         .navigationTitle("支払予定")
         .sheet(item: $recording) { PaymentActionView(model: model, payment: $0, recording: true) }
         .sheet(item: $editing) { PaymentActionView(model: model, payment: $0, recording: false) }
+        .sheet(item: $correcting) { RecordCorrectionView(model: model, payment: $0) }
         .confirmationDialog("この予定をスキップしますか？", isPresented: Binding(
             get: { skipping != nil }, set: { if !$0 { skipping = nil } })) {
             Button("スキップ") {
@@ -258,6 +265,28 @@ struct ScheduledPaymentsView: View {
             }
             Button("キャンセル", role: .cancel) { skipping = nil }
         }
+    }
+
+    /// The due date and the state; for a recorded payment also the date it was paid and the amount, because the
+    /// due date alone does not say when the money left.
+    private func processedDetail(_ payment: ScheduledPayment) -> String {
+        let due = payment.dueDate.formatted(date: .abbreviated, time: .omitted)
+        guard payment.status == .recorded else { return due + "・" + payment.status.rawValue }
+        var text = due + "・" + payment.status.rawValue
+        if let paid = paidDate(of: payment) {
+            text += "・支払日 " + paid.formatted(date: .abbreviated, time: .omitted)
+        }
+        if let amount = payment.actualAmount { text += "・" + yen(amount) }
+        return text
+    }
+
+    /// The date a recorded payment was paid: the transaction's date, or the settlement's for an installment or loan.
+    private func paidDate(of payment: ScheduledPayment) -> Date? {
+        if let transaction = model.transactions.first(where: { $0.id == payment.transactionId }) {
+            return transaction.occurredAt
+        }
+        return model.finance.postings.first {
+            $0.eventId == payment.settlementEventId && $0.kind == .loanSettlement }?.date
     }
 }
 

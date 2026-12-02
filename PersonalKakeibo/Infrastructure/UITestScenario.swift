@@ -9,7 +9,7 @@ import PersonalKakeiboApplication
 /// runs on an in-memory store and its own `UserDefaults` suite, so nothing from the device, the
 /// shared store or a previous test is visible. Dates are built from `now`, never from fixed days.
 enum UITestScenario: String, CaseIterable {
-    case empty, accountsOnly, withContracts
+    case empty, accountsOnly, withContracts, withRecordedPayments
 
     static let argumentKey = "uiTestScenario"
     static let suiteName = "com.example.PersonalKakeibo.uitest"
@@ -58,6 +58,7 @@ enum UITestScenario: String, CaseIterable {
         case .empty: return
         case .accountsOnly: _ = try accounts(store, now: now)
         case .withContracts: try withContracts(store, now: now)
+        case .withRecordedPayments: try withRecordedPayments(store, now: now)
         }
     }
 
@@ -96,5 +97,47 @@ enum UITestScenario: String, CaseIterable {
         try useCases.ensurePayments(through: Self.months(3, from: today))
         try SettingsUseCases(categories: store, budgets: store)
             .setBudget(month: Month(date: now), amountText: "100000")
+    }
+
+    /// One recorded subscription payment, one recorded installment payment with interest, a refunded expense and
+    /// an ordinary expense, all dated today: what the history and the payment screens show for each kind of record.
+    @MainActor private func withRecordedPayments(_ store: Store, now: Date) throws {
+        let accounts = try accounts(store, now: now)
+        guard let category = try store.categories(type: .expense).first else { throw FinanceError.invalid }
+        let today = Month.calendar.startOfDay(for: now)
+        let useCases = FinanceUseCases(repository: store)
+        let subscription = FinanceContract(
+            name: "シナリオ配信サービス", kind: .subscription, categoryId: category.id,
+            expectedAmount: 1_490, startDate: today, firstDueDate: today)
+        try useCases.saveContract(subscription)
+        let installmentId = try useCases.registerInstallment(FinanceUseCases.InstallmentInput(
+            name: "シナリオ分割払い", categoryId: category.id, principal: 120_000, totalPayment: 121_200,
+            cycles: 12, purchaseDate: Self.months(-1, from: today), firstDueDate: today,
+            paymentAccountId: accounts.bank.id, liabilityAccountId: accounts.card.id))
+        try useCases.ensurePayments(through: Self.months(3, from: today))
+
+        var finance = try store.snapshot().finance
+        guard let first = finance.payments.filter({ $0.contractId == subscription.id && $0.status == .pending })
+            .min(by: { $0.dueDate < $1.dueDate }) else { throw FinanceError.missing }
+        try useCases.recordPayment(first, amount: 1_490, categoryId: category.id, date: today,
+                                   accountId: accounts.bank.id, memo: subscription.name)
+
+        finance = try store.snapshot().finance
+        guard let installment = finance.payments.filter({ $0.contractId == installmentId && $0.status == .pending })
+            .min(by: { $0.dueDate < $1.dueDate }),
+              let split = try finance.suggestedSplit(for: installment, amount: installment.expectedAmount)
+        else { throw FinanceError.missing }
+        try useCases.recordPayment(installment, amount: installment.expectedAmount, categoryId: category.id,
+                                   date: today, accountId: accounts.bank.id, principal: split.principal,
+                                   memo: "シナリオ分割払い")
+
+        let refunded = PersonalKakeiboDomain.Transaction(type: .expense, amount: 3_000, categoryId: category.id,
+                                                         occurredAt: today, memo: "返金のある支出")
+        try useCases.recordManual(refunded, accountId: accounts.bank.id)
+        try useCases.refund(originalTransactionId: refunded.id, amount: 1_000, date: today,
+                            accountId: accounts.bank.id, memo: "")
+        try useCases.recordManual(PersonalKakeiboDomain.Transaction(
+            type: .expense, amount: 500, categoryId: category.id, occurredAt: today, memo: "普通の支出"),
+            accountId: accounts.bank.id)
     }
 }
