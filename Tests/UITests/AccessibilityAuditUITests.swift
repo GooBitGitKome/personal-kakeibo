@@ -35,6 +35,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     private static let dynamicTypeUnknown = "標準の Text / Section / Button でも出ており、原因は未調査。固定フォントは使っていない（#25 で実機の最大の文字サイズで確認）"
 
     private static let knownIssues: [Known] = [
+        Known(tab: "履歴", kind: .contrastNearlyPassed, label: "支払予定（総支出に含みません）", reason: systemHeader),
         Known(tab: "入力", kind: .contrastFailed, label: "保存", reason: disabledControl),
         Known(tab: "入力", kind: .contrastFailed, label: "日付", reason: hiddenBehindBar),
         Known(tab: "入力", kind: .contrastFailed, label: #"^\d{4}年\d{1,2}月\d{1,2}日$"#, isPattern: true, reason: hiddenBehindBar),
