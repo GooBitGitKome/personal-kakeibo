@@ -22,8 +22,19 @@ final class InstallmentRegistrationUITests: XCTestCase {
         return app
     }
 
+    /// On a small iPhone the keyboard covers the bottom of the form; close it with the button above the keyboard,
+    /// as a user would, before scrolling to the rows there.
+    @MainActor private func hideKeyboard(in app: XCUIApplication) {
+        let close = app.buttons["installment.hideKeyboard"]
+        guard app.keyboards.firstMatch.exists, close.exists else { return }
+        close.tap()
+        let gone = NSPredicate(format: "exists == false")
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: app.keyboards.firstMatch)], timeout: 3)
+    }
+
     /// The form is lazy: a row below the fold does not exist until it is scrolled into view.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        hideKeyboard(in: app)
         for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp() }
         XCTAssertTrue(element.exists && element.isHittable, "not reachable: \(element)")
     }
@@ -60,6 +71,7 @@ final class InstallmentRegistrationUITests: XCTestCase {
 
         // The form is lazy: the explanation sits below the fold and exists only once scrolled into view.
         let problem = app.staticTexts["installment.problem"]
+        hideKeyboard(in: app)
         for _ in 0..<5 where !problem.exists { app.swipeUp() }
         XCTAssertTrue(problem.exists)
         app.navigationBars.buttons["キャンセル"].tap()
@@ -234,10 +246,10 @@ final class InstallmentRegistrationUITests: XCTestCase {
         let months = app.textFields["installment.usefulMonths"]
         let residual = app.textFields["installment.residual"]
         let kind = app.textFields["installment.assetKind"]
-        // With the number pad up the new rows can sit under it; they exist, and typing into one scrolls it into view.
+        // The new rows are below the fold of the lazy form: scroll the lowest one into view so all of them exist.
         XCTAssertTrue(years.waitForExistence(timeout: 10))
-        XCTAssertTrue(months.waitForExistence(timeout: 5))
-        XCTAssertTrue(kind.waitForExistence(timeout: 5))
+        reveal(kind, in: app)
+        XCTAssertTrue(months.exists)
         XCTAssertEqual(years.value as? String, "3")
         XCTAssertEqual(months.value as? String, "0")
         // The kind follows the selected expense category until it is typed over.

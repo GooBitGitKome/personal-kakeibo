@@ -350,6 +350,15 @@ struct InstallmentRegisterView: View {
                         .disabled(problem != nil)
                         .accessibilityIdentifier("installment.save")
                 }
+                // The number pad has no return key, and on a small iPhone the keyboard covers the account buttons and
+                // the problem text at the bottom of the form: give it a way to close.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("閉じる") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                    .accessibilityIdentifier("installment.hideKeyboard")
+                }
             }
             .sheet(item: $creatingAccount) { role in
                 QuickAccountView(model: model, role: role) { id in
