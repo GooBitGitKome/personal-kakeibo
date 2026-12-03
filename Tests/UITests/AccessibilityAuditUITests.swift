@@ -32,7 +32,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     private static let disabledControl = "無効の「保存」ボタンで、約 1.7:1。無効の操作部品は WCAG のコントラスト基準の対象外。有効なときはアクセントカラーの背景に白字（#25）"
     private static let auditDisagrees = "スクリーンショットから測ると約 18〜21:1（黒字・白背景）で、監査の『失敗』と一致しない。バーに重なる位置の要素で、監査の測定の誤りの可能性があるが未確定（#25）"
     private static let secondaryText = "システムの副次ラベル（.secondary）の色で、約 3.4〜4.0:1。標準の見た目なので例外として残す（#25）"
-    private static let dynamicTypeUnknown = "標準の Text / Section / Button でも出ており、原因は未調査。固定フォントは使っていない（#25 で実機の最大の文字サイズで確認）"
+    private static let dynamicTypeUnknown = "最大の文字サイズ（AccessibilityXXXL）の Simulator の画面で、折り返して全文が読めることを確認した（#25）。監査は、折り返す通常の Text も指摘するが、画面では欠けも重なりもない。固定フォントは使っていない"
 
     private static let knownIssues: [Known] = [
         Known(tab: "履歴", kind: .contrastNearlyPassed, label: "支払予定（総支出に含みません）", reason: systemHeader),
@@ -41,7 +41,6 @@ final class AccessibilityAuditUITests: XCTestCase {
         Known(tab: "入力", kind: .contrastFailed, label: #"^\d{4}年\d{1,2}月\d{1,2}日$"#, isPattern: true, reason: hiddenBehindBar),
         Known(tab: "入力", kind: .contrastFailed, label: "支払元・入金先", reason: hiddenBehindBar),
         Known(tab: "入力", kind: .contrastNearlyPassed, label: "長押しで起動時の初期ジャンルに設定", reason: secondaryText),
-        Known(tab: "入力", kind: .dynamicType, label: "その他", reason: dynamicTypeUnknown),
         Known(tab: "ホーム", kind: .contrastFailed, label: "シナリオ銀行 300,000円", reason: hiddenBehindBar),
         Known(tab: "ホーム", kind: .contrastFailed, label: "カテゴリ別支出", reason: hiddenBehindBar),
         Known(tab: "ホーム", kind: .contrastFailed, label: "支出はありません。", reason: hiddenBehindBar),
@@ -52,14 +51,6 @@ final class AccessibilityAuditUITests: XCTestCase {
         Known(tab: "ホーム", kind: .contrastNearlyPassed, label: #"^月額換算は、年額や変動額を含む概算"#, isPattern: true, reason: secondaryText),
         Known(tab: "ホーム", kind: .contrastNearlyPassed, label: "予算の11%", reason: secondaryText),
         Known(tab: "ホーム", kind: .dynamicType, label: #"^月額換算は、年額や変動額を含む概算"#, isPattern: true, reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "サブスク等の月額換算の目安", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "約1,490円", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "今月の未確定のサブスク", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "1件・1,490円", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "分割・借入の今月の支払予定", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "10,000円", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "固定的な支払いの合計", reason: dynamicTypeUnknown),
-        Known(tab: "ホーム", kind: .dynamicType, label: "約11,490円", reason: dynamicTypeUnknown),
         Known(tab: "ホーム", kind: .dynamicType, label: "予算の11%", reason: dynamicTypeUnknown),
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "家計を管理", reason: systemHeader),
         Known(tab: "管理", kind: .contrastNearlyPassed, label: "生活コストを管理", reason: systemHeader),
