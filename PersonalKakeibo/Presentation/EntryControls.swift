@@ -7,8 +7,11 @@ struct CategoryButtons: View {
     @Binding var selection: UUID?
     var defaultId: UUID?
     var setDefault: ((UUID) -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Three columns squeeze a name like "日用品" onto two lines at the accessibility text sizes; two keep it readable.
+    private var columnCount: Int { typeSize.isAccessibilitySize ? 2 : 3 }
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount), spacing: 8) {
             ForEach(categories) { category in
                 let button = Button { selection = category.id } label: {
                     VStack(spacing: 4) {

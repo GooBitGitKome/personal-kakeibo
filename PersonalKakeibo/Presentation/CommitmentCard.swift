@@ -7,6 +7,7 @@ import PersonalKakeiboDomain
 struct CommitmentCard: View {
     let model: KakeiboViewModel
     let editBudget: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var overview: CommitmentOverview? {
         try? FinanceRules.commitmentOverview(contracts: model.finance.contracts,
@@ -52,11 +53,8 @@ struct CommitmentCard: View {
         row("分割・借入の今月の支払予定", yen(overview.installmentAndLoanDue), filter: .installmentAndLoan)
             .accessibilityIdentifier("commitment.installment")
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("固定的な支払いの合計").font(.headline)
-                Spacer()
-                Text("約" + yen(overview.total)).font(.headline).monospacedDigit()
-            }
+            labelAndValue(Text("固定的な支払いの合計").font(.headline),
+                          Text("約" + yen(overview.total)).font(.headline).monospacedDigit())
             if let percent = overview.budgetPercent {
                 Text(overview.exceedsBudget ? "予算を超えています（予算の\(percent)%）" : "予算の\(percent)%")
                     .foregroundStyle(overview.exceedsBudget ? Color.red : Color.secondary)
@@ -75,13 +73,29 @@ struct CommitmentCard: View {
             model.selectedTab = 3
         } label: {
             HStack {
-                Text(title)
-                Spacer()
-                Text(value).monospacedDigit()
+                labelAndValue(Text(title), Text(value).monospacedDigit())
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(.primary)
+        }
+    }
+
+    /// Side by side as usual; at the accessibility text sizes the value goes under the label, because two columns
+    /// broke the label into one-character lines and an amount like "10,000円" in the middle.
+    @ViewBuilder private func labelAndValue(_ label: Text, _ value: Text) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                label
+                value
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack {
+                label
+                Spacer()
+                value
+            }
         }
     }
 }
