@@ -1,5 +1,17 @@
 # 検証記録
 
+## 支払いの記録の訂正・履歴の契約の支払い・分割払いのカテゴリと所有物（#40・#41・#43・#48・#49、PR #45〜#47、2026-12-02）
+
+- `swift test`: 管理者の Mac（macOS 27.2.1、Xcode 27.2）で全件成功。新しいテスト（`RecordLinkTests`、`RecordedPaymentTests`、`PaymentRevertTests`、`HistoryPaymentsTests`、`AssetCostEstimateTests`）を含む。CI の `verify` も3本とも成功。
+- UI テスト: Mac の Simulator（iOS 27.2、iPhone 18 Pro）で、`RecordedPaymentUITests`（8本）、`HistoryPaymentsUITests`（5本）、`InstallmentRegistrationUITests`（8本）、`SubscriptionServiceSelectionUITests`（5本）、履歴タブのアクセシビリティ監査が成功した。CI も最終的に成功した。
+- UI テストの直した誤り（アプリの不具合ではない）: 画面外（遅延描画の下側）の要素を読んでいた、タブバーの下に半分隠れた行をスワイプしていた、スイッチのタップが効かない環境があった、取り消し後に同名の「支払予定」の行を取引の行と取り違えた。スワイプの原因は、Simulator の画面の階層の出力で特定した。
+- `main` の取り込み（squash で統合したため、合流点が古い `main` になった）で、自動の取り込みが `FinanceHubView.swift` の処理済みの行を重複させた（PR #47）。削除し、実機で確認した版とファイルが同一であることを確かめてからマージした。
+- 小さい画面: iPhone 17e の Simulator で、分割払いの登録画面の既存の UI テスト2本（`testCancellingAccountCreationCreatesNothing`、`testRegistrationIsBlockedUntilAccountsExist`）が、フォームの下端に届かず失敗した。iPhone 18 Pro と CI では成功。原因は未特定（#43 で上部に行を足したことが関わる可能性）。
+- CI の環境: GitHub の macOS ランナー（`macos-26`）が割り当てられず、1つのシャードが約4時間（4回）キャンセルされた（「The job was not acquired by Runner of type hosted even after multiple attempts」。GitHub の状態ページは正常）。公開リポジトリのため、Actions の分の上限は原因ではない。
+- 実機: 管理者が「#45 #46 #47 実機確認完了」と報告した（2026-12-01）。端末・OS・確認した項目（`docs/device-validation.md` の #40 の手順 1〜8、#41 の 1〜6、#43 の 1〜6）、最大の文字サイズと VoiceOver の結果は、報告に含まれておらず**未記録**。
+- 直していない既存の問題（#49 の調査で判明）: 変更した日より前に確認していない予定が残っている状態で、契約の支払日などを変えると、保存が「金額、日付…を確認してください」で拒否される。
+- すでに同じ月に二重の記録がある既存のデータは、移行では直さない。取り消しの「スキップにする」で消す。
+
 ## CI が除外した4クラスの実機での実行（add-ui-test-ci のタスク 6.1、2026-12-01）
 
 - 管理者が「実機確認完了」と報告し、確認の対象が 6.1（CI が除外した4クラスの実機での実行）であること、4クラス（`QuickExpenseUITests`、`WidgetRegistrationUITests`、`InlineWidgetDisabledButtonsUITests`、`PersistentLaunchUITests`）とも成功したことを、質問への回答で答えた。
